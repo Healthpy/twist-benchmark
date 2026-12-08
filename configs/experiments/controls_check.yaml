@@ -1,0 +1,32 @@
+# Week-10 pre-freeze check of the strengthened controls (decision log Week 10, item 1) on the dev
+# worlds where the Week-8 control checks failed (linear and regime families). Dev worlds only;
+# results inform the freeze, they are not campaign results.
+name: controls_check_week10
+output_dir: artifacts/checks
+suite: artifacts/suites/twist_pilot_v1
+worlds: [linear_dev_000, linear_dev_001, linear_dev_002, linear_dev_003, linear_dev_004,
+         regime_dev_000, regime_dev_001, regime_dev_002, regime_dev_003, regime_dev_004]
+classifiers: [classifiers/gru_small.yaml]
+explainers:
+  - name: OracleActionRecourse
+    regime: R6
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             objective: world, label: OracleActionRecourse}
+  - name: PlausibleButMechanismWrongEdit
+    seed: 509
+    regime: R5
+    params: {target_effect_error: 0.5, t0_fracs: [0.5, 0.75], steps: 200, lambda_pred: 1.0,
+             lambda_prox: 0.1, lr: 0.05}
+explainer_seeds: [501]
+n_factuals: 40
+target: 1
+jobs: 3
+certificates: 1
+reference: OracleActionRecourse
+n_boot: 1000
+budget: {max_queries: 200000, time_limit_s: 120, max_reference: 500}
+evaluation:
+  readings: [first_change_atomic]
+  compute_dtw: false
+  constraints:
+  - {name: amplitude_bounds, max_abs: 3.0}

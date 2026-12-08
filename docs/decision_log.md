@@ -627,3 +627,143 @@ Decisions that deviate from, or refine, `plan.md`:
       planner with a world-outcome objective as the positive control for energy worlds. The
       Week-8 finding that the R6 positive control falls short repeats here, now for a physical
       reason.
+
+## Week 10 — 2026-12-08 (campaign preparation: strengthened controls, reduced scale, freeze)
+
+Status: prepared, **not yet run**. Nothing below changes a pre-declared threshold. The control
+checks (`twist.evaluation.validity`) and HE1/HE2 are unchanged. What changes is how two controls
+are built, and the change is checked on dev worlds before the freeze.
+
+1. **Why the controls changed.** In Week 8 both control checks failed on the CI rule because of
+   two weak controls (Week 8, item 10): the R6 oracle recourse (C = 0.80 [0.67, 0.91]) and the
+   mechanism-wrong edit (E_replay 0.012 [0.002, 0.14], CF-faith 0.09 [0.02, 0.18]). Week 9 saw
+   the same R6 shortfall on energy worlds. Both are failures of the *control's construction*,
+   not of the metrics. A positive control must be able to succeed in the world, and a negative
+   control must be wrong in a way the metrics claim to detect. Running the campaign with
+   controls already known to be weak would make every control check uninformative.
+2. **R6 positive control: world-outcome objective** (`objective: world`, R5+ only, else
+   `PermissionError`).
+   - `OracleActionRecourse` now optimizes the true label's margin on the exact replay:
+     `λ_pred · relu(δ − s·m(x̂)) / σ`, where σ is the batch std of factual margins and δ = 0.1σ.
+     Before, it optimized the classifier's cross-entropy under the true mechanism.
+   - A unit counts as solved only if the world's label flips.
+   - `twist.worlds.labels.margin_torch` is a differentiable margin for every label type. A test
+     checks it equals the numpy margin.
+   - The classifier is no longer in the R6 loop. This is the point: R6 is the "best achievable
+     in this world" reference that Δ and the regime ladder are read against. Model-guided
+     recourse at R5 (EstimatedActionRecourse, `mechanism: null`) stays in the core matrix as a
+     non-control row.
+3. **Mechanism-wrong negative control: calibrated misspecification.**
+   - `PlausibleButMechanismWrongEdit(target_effect_error=τ)` increases the strength
+     perturbation over `rel_scale ∈ {0.5, 1, 1.5, 2, 3, 4, 6}`. It stops at the first scale at
+     which the wrong mechanism's propagated response is off by at least τ.
+   - That response is measured as a one-sd point action at T/2 on the actionable channels,
+     median relative L1 error over 16 units. The search is `effect_error`, in
+     `scm_recourse.py`.
+   - A fixed scale was too weak in linear and regime worlds, and far too strong in nonlinear and
+     spring worlds.
+   - The chosen scale and its achieved error are written into every explanation's `mechanism`
+     label. If no scale reaches τ, the largest (6) is used and the label says so.
+4. **Dev checks** (`configs/experiments/controls_check{,_b}.yaml`).
+   - Design: the 10 `twist_pilot_v1` dev worlds where the Week-8 controls failed (linear and
+     regime, `*_dev_000..004`), GRU, 40 units, seed 501. These are not test worlds.
+   - Round 1:
+     - R6 with the world objective (start times 0.5/0.75/0.9, duration 3) gave C = 0.885
+       [0.78, 0.97]. That fails on the CI. Every failure was `no_target_flip`, i.e. the target
+       is out of reach from late starts. Every unit reported solved was solved in the world.
+     - The mechanism-wrong edit at τ = 0.5 gave CF-faith 0.078 [0.014, 0.17] and E_replay
+       0.004. That fails.
+   - Round 2 (`artifacts/checks/controls_check_week10b/report/controls_check_week10b__20261208T123555Z.md`):
+     - R6 with start times {0.2, 0.35, 0.5, 0.75, 0.9} and duration 5 gave **C = 0.96 [0.90,
+       1.00], feasible 1.00**. It passes.
+     - τ = 1.0 gave **CF-faith 0.00 [0.00, 0.01]**, which passes (E_replay 0.018 [0.007, 0.038]).
+       τ = 2.0 passes on both criteria (CF-faith 0.00 [0.00, 0.00], E_replay 0.03 [0.014,
+       0.047]).
+     - Calibrated scales were 1–6, with achieved errors 1.0–5.8.
+   - **Chosen: R6 round-2 settings and τ = 1.0.** τ = 1.0 is the smallest tested target that
+     meets the pre-declared criterion, so it is the hardest negative control that still works.
+   - The controls are now frozen. A control that still fails on the 100 test worlds is reported
+     as a failure, not re-tuned.
+5. **Reduced campaign scale** (user decision: compute). The plan's minimum is 3 classifier
+   architectures. The campaign uses **2 (GRU, TCN)** on all **100 test worlds** (20 per
+   family), following the plan's rule to cut breadth before independent worlds. Matrices:
+   - **Core** (`campaign_core.yaml`):
+     - 100 test worlds × {GRU, TCN} × 100 units × seeds {501, 502, 503};
+     - R0 baselines: Wachter, wachter_cfts, COMTE, NativeGuide, LatentCF, NUN;
+     - action-native recourse: R3 masked-linear on the true graph, R4 lasso, R4 PCMCI (α = 0.01)
+       and R5 oracle;
+     - controls: Pearl, full-schedule oracle, R6, abstain, adversarial, mechanism-wrong.
+   - **Robustness** (`campaign_robustness.yaml`): 4 test worlds per family (20) × GRU, with 5
+     shifts (innovation heteroscedastic, mechanism coefficients, edge deletion, observation
+     noise, decision threshold).
+   - **Discovery challenge** (`campaign_discovery_challenge.yaml`): 2 challenge worlds per
+     family (10). Rows: R3 masked-linear, R4 lasso, R4 PCMCI, R4 VAR-LiNGAM and R5.
+   - **Energy bridge** (`campaign_bridge.yaml`):
+     - the 5 hidden `twist_energy_v1` test worlds, same design as Week 9;
+     - plus an *exploratory* R6 world-objective dispatch row, outside HE1/HE2, to compare
+       against the feasible ceiling (Week 9, item 14).
+6. **Ablations kept and dropped** (plan §Week 10, task 3).
+   - Kept:
+     - no action declaration (A1, below);
+     - action declaration without feasibility constraints (R5 vs R6);
+     - feasibility without replay (feasible vs C, report-time);
+     - exact vs estimated mechanism (R5 vs R3/R4);
+     - true vs discovered graph with the fitter fixed (R3 masked-linear vs R4 lasso/PCMCI);
+     - discovery under assumption-breaking worlds (challenge split);
+     - hard vs soft CF-faith, tolerance range, and terminal vs interior label site
+       (report-time, from stored replays).
+   - **Dropped for compute:**
+     - graph-uncertainty (bootstrap discovery) ensembles for `p_robust`;
+     - different action tiers;
+     - uncertainty reporting on/off.
+
+     They are listed as limitations.
+7. **A1 ablation: `readings_for_native`** (`EvaluationConfig`, default off).
+   - When on, action-native methods are also scored as if they had declared nothing: their
+     first-changed-slice and full-schedule readings of the same proposal.
+   - Their native reading stays primary in every table; `native_action` is per explanation.
+   - When off, the field is left out of the serialized config, so existing run config hashes
+     (Weeks 5–9) are unchanged. This was checked against the stored study and bridge runs.
+8. **Hidden worlds need an explicit opt-in.**
+   - `suite_world_config` raises `PermissionError` on hidden test/challenge worlds unless the
+     multi-world config sets `allow_hidden: true`.
+   - Only the four campaign configs set it. Dev checks and the timing pilot cannot touch test
+     worlds by accident.
+9. **Hidden-split secret.**
+   - `twist_v1` test/challenge seeds derive from `TWIST_SUITE_SECRET`. The secret is kept
+     outside the repository (`~/.twist/suite_secret`, mode 600). `build_suite.sbatch` exports it.
+   - SHA-256 of the secret: `cfb87df56989e105169d3faaae9e3204bf79f9f6c793faf3c48b54030b20eaef`.
+   - The secret itself is released with the paper, so anyone can regenerate the hidden worlds
+     and check them against this hash.
+10. **Freeze procedure.**
+    - Build `twist_v1` (SLURM), then run `python scripts/freeze_campaign.py`. It writes
+      `configs/campaign_freeze.json` with:
+      - the SHA-256 of the 4 campaign configs and every classifier/explainer config they
+        reference;
+      - the suite configs and the built suite manifests;
+      - the git commit and the code fingerprint.
+    - `--check` is run before each campaign submission and before reporting. Any change after the freeze
+      is a new, logged entry here.
+11. **Timing pilot and compute estimate** (scratch only, not a result).
+    - Design: 5 dev worlds (`*_dev_000`, one per family) built at `twist_v1` sizes (k = 10,
+      T = 100), the full core method set, GRU, 20 units, seed 501, on the interactive node.
+    - Total CPU time 44.6 core-min, i.e. about 9 core-min per run. The regime and nonlinear
+      worlds take about 2× the others.
+    - Explanation time is dominated by the seven gradient planners (R3/R4/R5 recourse and the
+      Pearl, R6 and mechanism-wrong controls), about 92% together. They are deterministic and run
+      once. Only Wachter, NativeGuide and LatentCF repeat over the 3 seeds.
+    - Scaled to 100 units × 3 seeds: about 50 core-min per run, so about 170 core-hours for the
+      200 core runs (100 worlds × 2 classifiers). TCN is untimed; its classifier is cheap next to
+      the planners.
+    - Robustness, discovery challenge, bridge and suite build add an estimated 30–40
+      core-hours.
+    - **Estimate: 200–250 SBU on `rome`**, with a request of 300 for margin.
+    - In passing, all four Week-8 study checks pass on these 5 dev worlds, including both
+      control checks (R6 C = 0.99 [0.94, 1.00]; mechanism-wrong CF-faith 0 [0, 0]). With
+      20 units this is indicative only.
+12. **The energy suite's hidden worlds are not secret-seeded.** `twist_energy_v1` was built in
+    Week 9 without `TWIST_SUITE_SECRET` (`hidden_seed_source: public`), so its 5 test worlds can
+    be regenerated from the public seed 2109.
+    - They have not been opened. Week 9 used only dev worlds, and integrity checks read no
+      results.
+    - From now on they are protected by the `allow_hidden` opt-in, not by a secret.

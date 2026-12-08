@@ -48,6 +48,9 @@ class MultiWorldConfig(BaseModel):
     evaluation_seed: int = 9001
     certificates: int = 1
     jobs: int = 1
+    # hidden test/challenge worlds are opened only by the final campaign (plan §Week 10); runs on
+    # them are identifiable by their world ids (``<family>_test_*``, ``<family>_challenge_*``)
+    allow_hidden: bool = False
     evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
     budget: BudgetConfig = Field(default_factory=BudgetConfig)
 
@@ -62,18 +65,23 @@ class MultiWorldConfig(BaseModel):
         return data
 
 
-def suite_world_config(suite: str | Path, world_id: str) -> tuple[WorldConfig, str]:
-    """World config and expected dataset hash of a visible suite world."""
+def suite_world_config(
+    suite: str | Path, world_id: str, allow_hidden: bool = False
+) -> tuple[WorldConfig, str]:
+    """World config and expected dataset hash of a suite world. Hidden (test/challenge) worlds
+    need ``allow_hidden``, which only the final campaign sets."""
     root = Path(suite)
     manifest = read_json(root / "manifest.json")
     entry = next((e for e in manifest["worlds"] if e["world_id"] == world_id), None)
     if entry is None:
         raise KeyError(f"{world_id} not in suite {root}")
-    if entry["visibility"] != "visible":
+    hidden = entry["visibility"] != "visible"
+    if hidden and not allow_hidden:
         raise PermissionError(
             f"{world_id} is a hidden ({entry['split']}) world; pilots use dev/val"
         )
-    cfg = WorldConfig.model_validate(read_json(root / entry["path"] / "world_config.json"))
+    wdir = root / "hidden" / world_id if hidden else root / entry["path"]
+    cfg = WorldConfig.model_validate(read_json(wdir / "world_config.json"))
     return cfg, entry["dataset_hash"]
 
 
@@ -93,7 +101,7 @@ def make_tasks(cfg: MultiWorldConfig) -> list[tuple[ExperimentConfig, str]]:
     tasks = []
     explainers = expand_explainers(cfg.explainers, cfg.explainer_seeds)
     for world_id in cfg.worlds:
-        wcfg, dataset_hash = suite_world_config(cfg.suite, world_id)
+        wcfg, dataset_hash = suite_world_config(cfg.suite, world_id, cfg.allow_hidden)
         for ccfg in cfg.classifiers:
             exp = ExperimentConfig(
                 name=f"{cfg.name}__{world_id}__{ccfg.architecture}",

@@ -1,4 +1,4 @@
-# TWIST evaluation protocol — v1.2 (Week 8; v1.1 adds causal discovery; v1.2 the energy bridge)
+# TWIST evaluation protocol — v1.3 (Week 8; v1.1 adds causal discovery; v1.2 the energy bridge; v1.3 the campaign controls)
 
 Status: **v1.0, frozen for the full experiments (Weeks 9–12).** v0.1 (Week 1) was frozen for
 Weeks 2–7. v1.0 folds in the decisions recorded in [`decision_log.md`](decision_log.md) for Weeks 2–8:
@@ -24,6 +24,22 @@ It also adds:
   configures them.
 
 Nothing measured under v1.0–v1.1 changes.
+
+**v1.3 (2026-12-08, Week 10, before the campaign).** Strengthens two structural controls. The
+control thresholds (§6, §9) are unchanged; see the decision log for the reasons and the dev
+checks.
+- `OracleActionRecourse` (R6) can plan on the world's label margin under exact replay
+  (`objective: world`; R5+ only) instead of on the classifier. The campaign uses it as the
+  positive control.
+- `PlausibleButMechanismWrongEdit` calibrates its strength perturbation per world to a target
+  error of the propagated action response (`target_effect_error`). The chosen scale is recorded
+  in the explanation's mechanism label.
+- An optional ablation reading, `readings_for_native`, scores action-native methods as if they
+  had declared no action. It is off by default and does not change the config hash when off.
+- Hidden test and challenge worlds open only with `allow_hidden: true`.
+
+Earlier configurations keep the v1.2 behaviour: `objective` defaults to `model`, and the
+calibration is off unless `target_effect_error` is set. Nothing measured under v1.0–v1.2 changes.
 
 ## 1. Purpose
 
@@ -231,9 +247,9 @@ Controls validate the scoring semantics and are never ranked against explainers:
 | `NoiselessSCMRecourse` | positive (noiseless semantics) | noiseless CF-faith 1, Pearl CF-faith 0 |
 | `FullScheduleOracle` | positive for replay, negative for compactness | `E_replay = 0`, action ≈ `T` timesteps |
 | `AdversarialTrajectoryEdit` | negative (minimal-budget L∞ attack, ε ≤ 4 std) | high validity, CF-faith 0, low soft faith |
-| `PlausibleButMechanismWrongEdit` | negative | plausible (`ΔOOD ≈ 0`), CF-faith 0, `E_replay` ≫ tol |
+| `PlausibleButMechanismWrongEdit` | negative (strengths perturbed; v1.3: calibrated to a target action-response error) | plausible (`ΔOOD ≈ 0`), CF-faith 0, `E_replay` ≫ tol |
 | `NoActionAbstain` | denominator | `n_scorable = 0` |
-| `OracleActionRecourse` (R6) | positive (action-native recourse) | `C ≥ 0.8`, feasible ≥ 0.9 |
+| `OracleActionRecourse` (R6) | positive (action-native recourse; v1.3: `objective: world` plans on the true label margin) | `C ≥ 0.8`, feasible ≥ 0.9 |
 
 `twist sanity` (`make sanity`) checks these signatures on every world family against thresholds
 pre-declared in `twist.evaluation.sanity.CHECKS`, and runs the audit.

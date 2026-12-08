@@ -1,0 +1,64 @@
+# Week-10 campaign, ablation A6: causal discovery under assumption-breaking worlds (challenge split:
+# long lags, oscillatory dynamics, heteroscedastic/correlated noise, partial observation, latent
+# confounding). Reduced scale: 2 challenge worlds per family, GRU. FROZEN with the freeze manifest.
+name: campaign_discovery_challenge
+output_dir: artifacts/campaign
+suite: artifacts/suites/twist_v1
+allow_hidden: true
+worlds:
+  # linear
+  - linear_challenge_000
+  - linear_challenge_001
+  # nonlinear
+  - nonlinear_challenge_000
+  - nonlinear_challenge_001
+  # spring
+  - spring_challenge_000
+  - spring_challenge_001
+  # regime
+  - regime_challenge_000
+  - regime_challenge_001
+  # statespace
+  - statespace_challenge_000
+  - statespace_challenge_001
+classifiers: [classifiers/gru_small.yaml]
+explainers:
+  - name: EstimatedActionRecourse
+    regime: R3
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R3 masked-linear]"}
+    mechanism: {estimator: masked, fit: linear}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 lasso]"}
+    mechanism: {estimator: lasso}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 pcmci a=0.01]"}
+    mechanism: {estimator: pcmci, alpha: 0.01}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 varlingam]"}
+    mechanism: {estimator: varlingam}
+  - name: EstimatedActionRecourse
+    regime: R5
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R5 oracle]"}
+    mechanism: null
+explainer_seeds: [501]
+n_factuals: 60
+target: 1
+jobs: 10
+certificates: 1
+n_boot: 1000
+reference: ActionRecourse[R3 masked-linear]
+hypothesis_row: ActionRecourse[R4 pcmci a=0.01]
+budget: {max_queries: 200000, time_limit_s: 120, max_reference: 500}
+evaluation:
+  readings: [first_change_atomic]
+  compute_dtw: false
+  constraints:
+  - {name: amplitude_bounds, max_abs: 3.0}

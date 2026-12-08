@@ -1346,6 +1346,20 @@ Lock:
 
 No unlogged changes after this point.
 
+#### Status (2026-12-08)
+
+*Prepared, not yet run.* Details are in the decision log, Week 10.
+- Controls are strengthened and pass on dev worlds:
+  - R6 with a world-outcome objective;
+  - a mechanism-wrong edit calibrated to a target effect error.
+- Campaign configs `configs/experiments/campaign_{core,robustness,discovery_challenge,bridge}.yaml`
+  are at reduced scale: 2 classifiers (GRU, TCN) instead of 3, all 100 test worlds, and a reduced
+  ablation set.
+- Hidden worlds require `allow_hidden: true`.
+- The freeze script is `scripts/freeze_campaign.py`.
+- Pending: build `twist_v1` on SLURM, freeze, submit the campaign, then monitoring and the
+  completion report.
+
 #### 2. Run core matrix
 
 Minimum recommended matrix:

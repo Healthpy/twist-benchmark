@@ -71,10 +71,19 @@ wrong mechanism can respond *less* to an intervention than a moderately wrong on
 |---|---|---|---|
 | `GraphActionRecourse` | R2 | ancestors of the outcome (∩ actionable, if known) | no mechanism: the declared action is imposed and nothing propagates in its own proposal |
 | `EstimatedActionRecourse` | R3/R4 (also R5) | all observed channels | plans with `F̂`; actions in observed coordinates are mapped to state channels by the evaluator |
-| `OracleActionRecourse` (control) | R6 | the world's controls (or actionable channels) | projects onto amplitude bounds, max duration and lead time; drops immutable channels; penalises violations of state-bound, rate-of-change and budget constraints in its loss (`lambda_feas`, default 100; v1.2, inactive unless such constraints are configured); prefers candidates that pass all constraints |
+| `OracleActionRecourse` (control) | R6 | the world's controls (or actionable channels) | projects onto amplitude bounds, max duration and lead time; drops immutable channels; penalises violations of state-bound, rate-of-change and budget constraints in its loss (`lambda_feas`, default 100; v1.2, inactive unless such constraints are configured); prefers candidates that pass all constraints. `objective: world` (v1.3) replaces the classifier loss with the true label's margin on the exact replay, `λ_pred·relu(δ − s·m(x̂))/σ` (σ = std of factual margins, δ = 0.1σ); a unit counts as solved only if the world's label flips. Requires R5+ |
 
 All three share the optimizer of the Pearl control: Adam on `CE(h(x̂), y*) + λ‖θ‖²` over candidate
 start times, with point, interval, pulse or control actions.
+
+The exception is `OracleActionRecourse` with `objective: world`, which uses the world-margin
+loss above (it needs the oracle world, so `PermissionError` below R5).
+
+The negative control `PlausibleButMechanismWrongEdit` plans with a deliberately wrong mechanism.
+With `target_effect_error: τ` (v1.3), it raises the strength perturbation through
+`rel_scale ∈ {0.5, 1, 1.5, 2, 3, 4, 6}` until the wrong mechanism's response to a one-sd action
+at T/2 is off by a median relative error ≥ τ (`effect_error`). The label records the scale and
+the error reached, e.g. `misspecified(rel_scale=3,effect_error=1.10)`.
 
 ## Mechanism record and failure attribution
 

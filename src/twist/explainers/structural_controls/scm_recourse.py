@@ -15,6 +15,12 @@ with the factual innovations (Pearl) or with zero innovations after the action (
 
 ``S`` is the world's actionable set; values and controls are projected onto their bounds after
 every step, so the emitted actions always pass validation.
+
+``objective`` (default ``"model"``): ``"model"`` optimises the classifier's cross-entropy (the
+draft's controls); ``"world"`` optimises a hinge on the world's own label margin through the
+replay (``λ_pred·relu(δ − s·m(x̂))/σ``, ``s = ±1`` for the target, ``σ`` the batch spread of the
+factual margins, ``δ = 0.1σ``) and counts a unit as solved when the world label reaches the
+target. It needs the world's label rule, so only oracle-access (R5+) explainers may use it.
 """
 
 from __future__ import annotations
@@ -37,6 +43,7 @@ from twist.replay.abduction import abduct_noise
 from twist.replay.deterministic_rollout import noiseless_eps
 from twist.replay.pearl_replay import replay
 from twist.worlds.base_scm import TemporalSCM
+from twist.worlds.labels import margin_torch
 from twist.worlds.shifts import perturb_mechanism
 
 ACTION_FORMS = ("point", "interval", "pulse", "control")
@@ -246,6 +253,16 @@ class _SCMRecourse(Explainer):
         lam_pred = float(p.get("lambda_pred", 1.0))
         lam_prox = float(p.get("lambda_prox", self.default_prox))
         lr = float(p.get("lr", 0.05))
+        objective = str(p.get("objective", "model"))
+        if objective not in ("model", "world"):
+            raise ValueError(f"objective must be 'model' or 'world', got {objective!r}")
+        world_obj = None
+        if objective == "world":
+            if ctx.world is None or mech is not ctx.world:
+                raise PermissionError(
+                    f"{self.name}: objective='world' needs the oracle world (R5+)"
+                )
+            world_obj = self._world_objective(ctx.world.label, factuals, targets, clf.dtype)
         torch.manual_seed(self.seed)
 
         B, T, _ = factuals.shape
@@ -278,6 +295,7 @@ class _SCMRecourse(Explainer):
                     prox,
                     lr,
                     penalty,
+                    None if world_obj is None else world_obj(todo),
                 )
                 for j, n in enumerate(todo):
                     norm = float(np.linalg.norm(thetas[j])) if flipped[j] else np.inf
@@ -315,13 +333,22 @@ class _SCMRecourse(Explainer):
                     if np.isfinite(norm)
                     else ExplanationStatus.NO_TARGET_FLIP,
                     selection_objective={
-                        "loss": "lambda_pred*CE + lambda_prox*||theta||^2",
+                        "loss": (
+                            "lambda_pred*CE + lambda_prox*||theta||^2"
+                            if world_obj is None
+                            else "lambda_pred*relu(delta - s*margin_world)/sigma + "
+                            "lambda_prox*||theta||^2"
+                        ),
+                        "objective": objective,
                         "action_form": form.kind,
                         "lambda_pred": lam_pred,
                         "lambda_prox": lam_prox,
                         "steps": steps,
                         "t0_candidates": [int(f * T) for f in fracs],
-                        "selection": "flipping first, then feasible, then smallest ||theta||",
+                        "selection": (
+                            "reaching the target (model or world, per objective) first, then "
+                            "feasible, then smallest ||theta||"
+                        ),
                         "limits": limits,
                     },
                     candidate_count=2 * len(fracs),
@@ -353,7 +380,32 @@ class _SCMRecourse(Explainer):
         return (pred == np.asarray(targets)[None]).mean(axis=0)
 
     @staticmethod
-    def _optimise(world, clf, form: ActionForm, x, e, y, steps, lam_pred, lam_prox, lr, pen=None):
+    def _world_objective(label, factuals, targets, dtype):
+        """``idx → (loss(x̂), reached(x̂))`` on the world's label margin for units ``idx``."""
+        with torch.no_grad():
+            m0 = margin_torch(label, torch.as_tensor(factuals, dtype=dtype))
+        sd = float(m0.std()) if len(m0) > 1 else 0.0
+        sigma = sd if sd > 1e-9 else float(m0.abs().mean()) + 1e-9
+        delta = 0.1 * sigma
+        sign_all = torch.as_tensor(np.where(np.asarray(targets) == 1, 1.0, -1.0), dtype=dtype)
+
+        def for_units(idx):
+            sign = sign_all[list(idx)]
+
+            def loss(x_hat):
+                return (torch.relu(delta - sign * margin_torch(label, x_hat)) / sigma).mean()
+
+            def reached(x_hat):
+                return (sign * margin_torch(label, x_hat) > 0).numpy()
+
+            return loss, reached
+
+        return for_units
+
+    @staticmethod
+    def _optimise(
+        world, clf, form: ActionForm, x, e, y, steps, lam_pred, lam_prox, lr, pen=None, obj=None
+    ):
         dtype = clf.dtype
         x_t = torch.as_tensor(x, dtype=dtype)
         e_t = torch.as_tensor(e, dtype=dtype)
@@ -374,7 +426,8 @@ class _SCMRecourse(Explainer):
 
         for _ in range(steps):
             x_hat, mask, value, shift = rollout(theta, parts=True)
-            loss = lam_pred * F.cross_entropy(clf.forward(x_hat), y_t) + lam_prox * penalty(theta)
+            pred = F.cross_entropy(clf.forward(x_hat), y_t) if obj is None else obj[0](x_hat)
+            loss = lam_pred * pred + lam_prox * penalty(theta)
             if pen is not None:  # R6: violations of constraints it cannot project onto
                 loss = loss + pen(x_t, x_hat, mask, value, shift)
             opt.zero_grad()
@@ -383,7 +436,10 @@ class _SCMRecourse(Explainer):
             form.project(theta, x_t)
         with torch.no_grad():
             x_hat = rollout(theta)
-            flipped = (clf.forward(x_hat).argmax(-1) == y_t).numpy()
+            if obj is None:
+                flipped = (clf.forward(x_hat).argmax(-1) == y_t).numpy()
+            else:
+                flipped = obj[1](x_hat)
         return theta.detach().numpy(), x_hat.numpy(), flipped
 
 
@@ -401,6 +457,27 @@ class NoiselessSCMRecourse(_SCMRecourse):
     default_steps = 300
 
 
+CALIBRATION_SCALES = (0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0)
+
+
+def effect_error(world: TemporalSCM, wrong: TemporalSCM, n: int = 16, seed: int = 0) -> float:
+    """Median relative error of the *wrong* mechanism's counterfactual effect of a one-sd point
+    action at ``T/2`` on the actionable channels: ``Σ|x̂ − x^A| / Σ|x^A − x|`` after the action,
+    with each mechanism abducting the factual innovations itself (as the negative control does)."""
+    from twist.replay.pearl_replay import replay_pearl
+
+    x, _ = world.simulate(n, np.random.default_rng(seed))
+    S = list(world.action_space().actionable or range(world.k))
+    t0 = world.T // 2
+    sd = float(x[:, :, S].std()) or 1.0
+    acts = [PointIntervention(t0, S, (x[i, t0, S] + sd).tolist()) for i in range(n)]
+    true = replay_pearl(x, acts, world)
+    prop = replay_pearl(x, acts, wrong)
+    eff = np.abs(true - x)[:, t0:].sum(axis=(1, 2))
+    err = np.abs(prop - true)[:, t0:].sum(axis=(1, 2))
+    return float(np.median(err / np.maximum(eff, 1e-12)))
+
+
 class PlausibleButMechanismWrongEdit(_SCMRecourse):
     """Negative control: a native point action optimised and rolled out under a *misspecified*
     mechanism (same graph, perturbed strengths; ``perturb_mechanism``).
@@ -408,6 +485,11 @@ class PlausibleButMechanismWrongEdit(_SCMRecourse):
     Proposals keep the factual prefix and the abducted innovations, so they look like ordinary
     world trajectories, but the true world does not propagate the declared action that way. Metrics
     must separate plausible appearance from correct causal propagation.
+
+    ``target_effect_error`` (Week 10) calibrates the misspecification per world: the smallest
+    ``rel_scale`` in ``CALIBRATION_SCALES`` whose ``effect_error`` reaches the target (the largest if
+    none does). Without it, the fixed ``rel_scale`` (default 0.5) of Weeks 6–9 is used; in linear and
+    regime worlds that perturbation was too weak to be a reliable negative control.
     """
 
     name = "PlausibleButMechanismWrongEdit"
@@ -417,8 +499,17 @@ class PlausibleButMechanismWrongEdit(_SCMRecourse):
     _mechanism_label = "misspecified"
 
     def _mechanism(self, world: TemporalSCM) -> TemporalSCM:
-        return perturb_mechanism(
-            world,
-            rel_scale=float(self.params.get("rel_scale", 0.5)),
-            seed=int(self.params.get("mechanism_seed", self.seed)),
-        )
+        seed = int(self.params.get("mechanism_seed", self.seed))
+        target = self.params.get("target_effect_error")
+        if target is None:
+            return perturb_mechanism(
+                world, rel_scale=float(self.params.get("rel_scale", 0.5)), seed=seed
+            )
+        wrong, err, scale = world, 0.0, 0.0
+        for scale in CALIBRATION_SCALES:
+            wrong = perturb_mechanism(world, rel_scale=scale, seed=seed)
+            err = effect_error(world, wrong, seed=seed)
+            if err >= float(target):
+                break
+        self._mechanism_label = f"misspecified(rel_scale={scale:g},effect_error={err:.2f})"
+        return wrong

@@ -1,0 +1,173 @@
+# Week-10 campaign, core matrix (plan §Week 10, task 2; reduced scale, decision log Week 10).
+# FROZEN: change nothing here after the freeze manifest (configs/campaign_freeze.json) is written;
+# any later change is a new, logged configuration.
+name: campaign_core
+output_dir: artifacts/campaign
+suite: artifacts/suites/twist_v1
+allow_hidden: true          # the final campaign is the only consumer of hidden test worlds
+worlds:
+  # linear
+  - linear_test_000
+  - linear_test_001
+  - linear_test_002
+  - linear_test_003
+  - linear_test_004
+  - linear_test_005
+  - linear_test_006
+  - linear_test_007
+  - linear_test_008
+  - linear_test_009
+  - linear_test_010
+  - linear_test_011
+  - linear_test_012
+  - linear_test_013
+  - linear_test_014
+  - linear_test_015
+  - linear_test_016
+  - linear_test_017
+  - linear_test_018
+  - linear_test_019
+  # nonlinear
+  - nonlinear_test_000
+  - nonlinear_test_001
+  - nonlinear_test_002
+  - nonlinear_test_003
+  - nonlinear_test_004
+  - nonlinear_test_005
+  - nonlinear_test_006
+  - nonlinear_test_007
+  - nonlinear_test_008
+  - nonlinear_test_009
+  - nonlinear_test_010
+  - nonlinear_test_011
+  - nonlinear_test_012
+  - nonlinear_test_013
+  - nonlinear_test_014
+  - nonlinear_test_015
+  - nonlinear_test_016
+  - nonlinear_test_017
+  - nonlinear_test_018
+  - nonlinear_test_019
+  # spring
+  - spring_test_000
+  - spring_test_001
+  - spring_test_002
+  - spring_test_003
+  - spring_test_004
+  - spring_test_005
+  - spring_test_006
+  - spring_test_007
+  - spring_test_008
+  - spring_test_009
+  - spring_test_010
+  - spring_test_011
+  - spring_test_012
+  - spring_test_013
+  - spring_test_014
+  - spring_test_015
+  - spring_test_016
+  - spring_test_017
+  - spring_test_018
+  - spring_test_019
+  # regime
+  - regime_test_000
+  - regime_test_001
+  - regime_test_002
+  - regime_test_003
+  - regime_test_004
+  - regime_test_005
+  - regime_test_006
+  - regime_test_007
+  - regime_test_008
+  - regime_test_009
+  - regime_test_010
+  - regime_test_011
+  - regime_test_012
+  - regime_test_013
+  - regime_test_014
+  - regime_test_015
+  - regime_test_016
+  - regime_test_017
+  - regime_test_018
+  - regime_test_019
+  # statespace
+  - statespace_test_000
+  - statespace_test_001
+  - statespace_test_002
+  - statespace_test_003
+  - statespace_test_004
+  - statespace_test_005
+  - statespace_test_006
+  - statespace_test_007
+  - statespace_test_008
+  - statespace_test_009
+  - statespace_test_010
+  - statespace_test_011
+  - statespace_test_012
+  - statespace_test_013
+  - statespace_test_014
+  - statespace_test_015
+  - statespace_test_016
+  - statespace_test_017
+  - statespace_test_018
+  - statespace_test_019
+classifiers: [classifiers/gru_small.yaml, classifiers/tcn_small.yaml]
+explainers:
+  # trajectory baselines (R0/R1)
+  - name: WachterReference
+    regime: R0
+    params: {steps: 300}
+  - explainers/wachter_cfts.yaml
+  - explainers/comte.yaml
+  - explainers/native_guide.yaml
+  - explainers/latent_cf.yaml
+  - explainers/nun.yaml
+  # action-native recourse along the access ladder (R3, R4 estimated, R4 discovered, R5)
+  - name: EstimatedActionRecourse
+    regime: R3
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R3 masked-linear]"}
+    mechanism: {estimator: masked, fit: linear}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 lasso]"}
+    mechanism: {estimator: lasso}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 pcmci a=0.01]"}
+    mechanism: {estimator: pcmci, alpha: 0.01}
+  - name: EstimatedActionRecourse
+    regime: R5
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R5 oracle]"}
+    mechanism: null
+  # structural controls (reported, never ranked)
+  - explainers/pearl_control.yaml
+  - explainers/full_schedule_oracle.yaml
+  - name: OracleActionRecourse      # positive control, strengthened (decision log Week 10, item 1)
+    regime: R6
+    params: {steps: 200, t0_fracs: [0.2, 0.35, 0.5, 0.75, 0.9], duration: 5, lambda_prox: 0.1,
+             lr: 0.05, objective: world, label: OracleActionRecourse}
+  - explainers/abstain_control.yaml
+  - explainers/adversarial_edit.yaml
+  - name: PlausibleButMechanismWrongEdit   # negative control, calibrated (Week 10, item 1)
+    seed: 509
+    regime: R5
+    params: {target_effect_error: 1.0, t0_fracs: [0.5, 0.75], steps: 200, lambda_pred: 1.0,
+             lambda_prox: 0.1, lr: 0.05}
+explainer_seeds: [501, 502, 503]
+n_factuals: 100
+target: 1
+jobs: 64
+certificates: 1
+reference: NUN
+n_boot: 1000
+budget: {max_queries: 200000, time_limit_s: 120, max_reference: 500}
+evaluation:
+  readings: [first_change_atomic, full_changed_schedule]
+  readings_for_native: true   # ablation A1: action-native proposals also read as if undeclared
+  compute_dtw: false
+  constraints:
+  - {name: amplitude_bounds, max_abs: 3.0}

@@ -22,8 +22,9 @@ directly and decomposed.
 >   demand response), domain feasibility constraints and real Dutch weather and demand
 >   covariates.
 >
-> The evaluation protocol is at **v1.2** ([`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)).
-> Weeks 10–12 (full campaign, analysis, release) are next.
+> The evaluation protocol is at **v1.3** ([`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)).
+> Week 10 (full campaign) is prepared: controls strengthened and checked on dev worlds, campaign
+> configs written. The campaign itself has not run yet. Weeks 11–12 (analysis, release) follow.
 
 ## Contents
 
@@ -313,6 +314,7 @@ paper/                figures, tables, appendix, results manifest
 | 7 | Shifts, stability, tolerance sensitivity, uncertainty, robustness | **done**: 3/3 checks |
 | 8 | Statistical protocol, benchmark validity, pilot multi-world study, protocol v1.0 | **done**: validity 9/9; study checks 2/4 (two controls fail on the CI rule; see results) |
 | 9 | Causal discovery as a mechanism source; semi-synthetic realism bridge | **done**: discovery 3/3 checks (+0.24 cost of not knowing the graph); energy bridge 3/3 checks, HE1 and HE2 supported. Domain-expert review pending |
-| 10–12 | Full experiments, analysis, publication package | not started |
+| 10 | Full experiment campaign (reduced: 2 classifiers, 100 test worlds) | **in progress**: controls strengthened, and both pass on dev worlds (R6 C 0.96 [0.90, 1.00]; calibrated mechanism-wrong CF-faith 0.00 [0.00, 0.01]); configs written; suite build, freeze and runs pending |
+| 11–12 | Analysis, publication package | not started |
 
 The TSCausalCF method is being developed separately and will plug in through the explainer API.

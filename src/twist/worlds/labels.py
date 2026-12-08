@@ -293,6 +293,30 @@ class MultiOutputLabel(LabelFunction):
         }
 
 
+def margin_torch(label: LabelFunction, x: Any) -> Any:
+    """Differentiable ``label.margin`` for a torch batch ``(B, T, k)``: the same functional, so a
+    planner with access to the world's label rule (R5+) can optimise world outcomes directly."""
+    import torch
+
+    T = x.shape[-2]
+    thr = float(getattr(label, "threshold", None) or 0.0)
+    if isinstance(label, ThresholdLabel):
+        return x[..., label.t_label % T, label.channel] - thr
+    if isinstance(label, ExposureLabel):
+        a, b = _window(label.t_start, label.t_end, T)
+        n = b - a + 1
+        w = np.ones(n) if label.weights == "uniform" else np.arange(1, n + 1, dtype=float)
+        w_t = torch.as_tensor(w / w.sum(), dtype=x.dtype)
+        return x[..., a : b + 1, label.channel] @ w_t - thr
+    if isinstance(label, OnsetLabel):
+        a, b = _window(label.t_start, label.t_end, T)
+        return x[..., a : b + 1, label.channel].amax(dim=-1) - thr
+    if isinstance(label, MultiOutputLabel):
+        m = torch.stack([margin_torch(c, x) for c in label.conditions])
+        return m.amin(0) if label.combine == "and" else m.amax(0)
+    raise NotImplementedError(f"no differentiable margin for label type {label.type!r}")
+
+
 def make_label(spec: dict[str, Any] | None) -> LabelFunction:
     """Build a label from a config dict (``type`` defaults to ``threshold``)."""
     return LabelFunction.from_dict(spec or {"type": "threshold", "channel": 0, "t_label": -1})

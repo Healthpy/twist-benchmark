@@ -118,7 +118,8 @@ def evaluate_explanations(
     readings: dict[str, dict[int, ActionPlan | None]] = defaultdict(dict)
     reading_errors: dict[tuple[str, int], list[str]] = {}
     for i, e in enumerate(explanations):
-        for r in [NATIVE] if e.declares_actions else cfg.readings:
+        own = [NATIVE, *(cfg.readings if cfg.readings_for_native else [])]
+        for r in own if e.declares_actions else cfg.readings:
             if r == NATIVE:
                 plan = e.action
                 if plan is not None and plan.semantics.endswith("@observed"):

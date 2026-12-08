@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 CONFIG_ROOT = Path(__file__).resolve().parents[2] / "configs"
 
@@ -69,6 +69,19 @@ class EvaluationConfig(_Strict):
     interventional_samples: int = 0
     dtw_window: int | None = None
     constraints: list[dict[str, Any]] = Field(default_factory=list)
+    # ablation "no explicit action declaration" (plan §Week 10): also score action-declaring
+    # explainers' proposals under the registered readings, as if they had declared no action.
+    # Reports keep the native reading as these methods' primary row.
+    readings_for_native: bool = False
+
+    @model_serializer(mode="wrap")
+    def _omit_off_ablations(self, handler: Any) -> dict[str, Any]:
+        # off-by-default ablation switches are left out of the serialized config, so configs
+        # written before they existed keep their hashes (finished runs stay reusable)
+        d = handler(self)
+        if not d.get("readings_for_native"):
+            d.pop("readings_for_native", None)
+        return d
 
 
 class BudgetConfig(_Strict):

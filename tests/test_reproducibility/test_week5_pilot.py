@@ -51,6 +51,8 @@ def test_mini_pilot_end_to_end(tmp_path, monkeypatch):
     )
     with pytest.raises(PermissionError):
         suite_world_config(suite, "linear_test_000")
+    hidden_cfg, hidden_hash = suite_world_config(suite, "linear_test_000", allow_hidden=True)
+    assert hidden_cfg.family == "linear" and hidden_hash  # opened only by explicit opt-in
     cfg = MultiWorldConfig.model_validate(
         {
             "name": "mini_pilot",
