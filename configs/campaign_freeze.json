@@ -1,0 +1,26 @@
+{
+  "frozen_utc": "2026-12-08T16:10:46Z",
+  "git_commit": "f39f5d83566701561f805326e10743bbb8288098-dirty",
+  "code_fingerprint": "133f06ae7a0e20d3",
+  "files": {
+    "artifacts/suites/twist_energy_v1/manifest.json": "318e1d3f21f10a2490bf103dadab54c3522df252b40460728374f90fec0e6747",
+    "artifacts/suites/twist_v1/manifest.json": "891aaa779ee071da2c44ac41620bcee1080bf434dcd51879da67666d6771b8f4",
+    "configs/classifiers/gru_small.yaml": "68988094de232561f9420033487b8204241659edd1e462cef9de6dab0da6106b",
+    "configs/classifiers/tcn_small.yaml": "313fe7386d6958845a26be0b53eb11c428610c9425ce0cafab238a986c56978e",
+    "configs/experiments/campaign_bridge.yaml": "71327826384a8988f7ef182eedc9330942d134f5900b979d68b7ec03119e9fb3",
+    "configs/experiments/campaign_core.yaml": "0a8d6b2057cf2f1dd7831f177f3623dc958c18538ee005ae86e570d42540d928",
+    "configs/experiments/campaign_discovery_challenge.yaml": "df72bd562e4789fc4968654df53786c53de7fcedfa17fed970a33a8b1e4b96a3",
+    "configs/experiments/campaign_robustness.yaml": "663a10381e9118f203b6e7e4f632d9b39650e0081f33a8942a6c7d869b0b013b",
+    "configs/explainers/abstain_control.yaml": "3850d0ce60b7e5e2d510cdf33dfa90a0780dd34a6fa375f88a0e52d779a5d7e0",
+    "configs/explainers/adversarial_edit.yaml": "0e4c86cf3b20072a77fa92d35c22c76709ab2d20fa0a244fe52510926664ea6a",
+    "configs/explainers/comte.yaml": "41a1b322be476d8ec7a7d184045d8f1a1b7641fd3c9d9928384696a775d6af74",
+    "configs/explainers/full_schedule_oracle.yaml": "ead2706a8361ebde481d95baa6e89bd12787e757228670c992a0ddc75c0119ad",
+    "configs/explainers/latent_cf.yaml": "f8927e50319eea4df356f7bf77f4ee35ca1d67e05af2d5dab9228fbdbd761fa4",
+    "configs/explainers/native_guide.yaml": "2661fdbdd8861fe4c6ee5b06fe33616c8f36944bd9967b8a8d812e05442f9193",
+    "configs/explainers/nun.yaml": "e5dbd3341ae8f4ae55ab141e77a1faa87a44c30c5257cf9fd03edf7280040c57",
+    "configs/explainers/pearl_control.yaml": "39a51d424be2aaee6a64dba7b3c010d348bfb98a7dc04696f128bf2b5a5575e2",
+    "configs/explainers/wachter_cfts.yaml": "790b4ce0710092d91ca4f05f853dcd124339aca5dd1e6365b1aa0952c38b9c62",
+    "configs/suites/energy.yaml": "ff0478aeb0e606d1fa26e607ee46a868e67a92b4e7592b4f8f52b62dfa3314fb",
+    "configs/suites/v1.yaml": "536a308ef9628cc3d2f1a2125f892b46a5e5df063c1fa19b9288ac95621935db"
+  }
+}
