@@ -59,6 +59,8 @@ def test_mechanism_distance_and_diversity():
     a, b = make_world("linear", "a", 1, k=5), make_world("linear", "b", 2, k=5)
     assert mechanism_distance(a, a) == 0.0 and mechanism_distance(a, b) > 0.05
     assert mechanism_distance(a, make_world("linear", "c", 3, k=6)) == float("inf")
+    # symmetric, so suite acceptance (new vs accepted) and the diversity check (all pairs) agree
+    assert mechanism_distance(a, b) == mechanism_distance(b, a)
     assert check_family_diversity([a, b])["passed"]
     assert not check_family_diversity([a, make_world("linear", "a2", 1, k=5)])["passed"]
 

@@ -767,3 +767,33 @@ are built, and the change is checked on dev worlds before the freeze.
     - They have not been opened. Week 9 used only dev worlds, and integrity checks read no
       results.
     - From now on they are protected by the `allow_hidden` opt-in, not by a secret.
+13. **`twist_v1` build** (SLURM job 30387840, 42 min, 16 CPUs billed).
+    - Outcome: 250 worlds accepted, every world passes integrity, and hidden seeds come from
+      the secret. 8 candidates were rejected (6 `causal_route_effect`, 2 `too_similar`).
+    - The suite was nevertheless flagged FAIL: spring family diversity was 0.0497 < 0.05,
+      for the pair `spring_challenge_001` and `spring_challenge_009`.
+    - **Cause: an inconsistency in the check itself.** `mechanism_distance(a, b)` divided by
+      `a`'s increment only, so it was asymmetric.
+      - Acceptance compares a new world against the accepted ones as `d(new, old)`, which for
+        this pair gives 0.0511 and passes.
+      - The final diversity check computed `d(old, new)`, which gives 0.0497.
+    - **Fix:** the distance now divides by the larger of the two increments. It is symmetric
+      and equals the stricter of the two directions, so acceptance and the check apply one rule.
+      A test asserts the symmetry.
+    - Under the symmetric rule:
+      - `twist_dev_v1`, `twist_pilot_v1` and `twist_energy_v1` still pass (minimum distances
+        0.099, 0.18 and 0.053).
+      - In `twist_v1` only the pair above is below 0.05. Every test world is ≥ 0.055 from
+        every other world of its family.
+    - **Rebuild** (job 30390019, 42 min, with the user's approval). Suites are immutable, so
+      the unused first build was moved to
+      `artifacts/suites_superseded/twist_v1__job30387840` (a first resubmission, job 30389994,
+      stopped at that guard after 22 s).
+      - The rebuilt suite **passes**: 250 worlds, 9 rejected candidates (6
+        `causal_route_effect`, 3 `too_similar`), and hidden seeds from the secret.
+      - Minimum family distances: linear 0.121, nonlinear 0.379, spring 0.0554, regime 0.15,
+        statespace 0.0892.
+      - Compared by dataset and mechanism hash with the first build, the only world that differs
+        is `spring_challenge_009`, as predicted.
+    - The build log no longer prints hidden worlds' sampled factors, which the public manifest
+      already withholds. `logs/` is git-ignored and was never committed.

@@ -154,7 +154,8 @@ def build_suite(cfg: SuiteConfig) -> Path:
                 )
                 entries.append(entry)
                 built[family].append(world)
-                log.info("%s: attempt %d, %s", world_id, attempt, factors)
+                # hidden worlds' factors stay out of logs, as they stay out of the public manifest
+                log.info("%s: attempt %d, %s", world_id, attempt, "hidden" if hide else factors)
 
     diversity = {
         fam: check_family_diversity(ws, cfg.min_family_distance) for fam, ws in built.items()

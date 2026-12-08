@@ -205,17 +205,20 @@ def check_world(
 
 
 def mechanism_distance(a: Any, b: Any, n: int = 256, seed: int = 0) -> float:
-    """Relative functional distance ``E|F_a(p) − F_b(p)| / E|F_a(p) − x_{t−1}|`` on shared random
-    lag windows. Dividing by the *increment* over persistence keeps near-identity dynamics (e.g.
-    physical integrators ``p + dt·v``) from masking real differences. Infinite when the worlds have
-    different shapes (different by construction)."""
+    """Relative functional distance ``E|F_a(p) − F_b(p)| / max(E|F_a(p) − x_{t−1}|, E|F_b(p) − x_{t−1}|)``
+    on shared random lag windows. Dividing by the *increment* over persistence keeps near-identity
+    dynamics (e.g. physical integrators ``p + dt·v``) from masking real differences. The larger of
+    the two increments makes the distance symmetric, so suite acceptance (new vs accepted) and the
+    family-diversity check (every pair) apply the same rule (Week 10; before, the denominator was
+    ``a``'s increment only). Infinite when the worlds have different shapes."""
     sa, sb = getattr(a, "state", a), getattr(b, "state", b)
     if (sa.k, sa.L, type(sa)) != (sb.k, sb.L, type(sb)):
         return float("inf")
     rng = np.random.default_rng(seed)
     past = rng.normal(size=(n, sa.L, sa.k))
     fa, fb = np.asarray(sa.structural_mean(past)), np.asarray(sb.structural_mean(past))
-    return float(np.abs(fa - fb).mean() / max(np.abs(fa - past[:, 0]).mean(), 1e-12))
+    inc = max(np.abs(fa - past[:, 0]).mean(), np.abs(fb - past[:, 0]).mean(), 1e-12)
+    return float(np.abs(fa - fb).mean() / inc)
 
 
 def check_family_diversity(worlds: list[Any], min_distance: float = 0.05) -> dict[str, Any]:
