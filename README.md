@@ -288,7 +288,8 @@ paper/                figures, tables, appendix, results manifest
 
 ## Documentation
 
-- [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md): **protocol v1.0**. Formal objects, actions, regimes, sampling, metrics, controls, shifts, the statistical protocol, validity, conventions and claim boundaries.
+- [`docs/method_and_implementation.md`](docs/method_and_implementation.md): **start here**. A single overview of the method and its implementation: worlds, replay, actions and readings, mechanism access, explainers and controls, metrics, robustness, statistics, the pipeline and the code map.
+- [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md): **protocol v1.3**. Formal objects, actions, regimes, sampling, metrics, controls, shifts, the statistical protocol, validity, conventions and claim boundaries.
 - [`docs/metric_specification.md`](docs/metric_specification.md): every metric and statistic, with its definition, population, code and tests.
 - [`docs/world_families.md`](docs/world_families.md): world families, generator factors, labels, integrity checks, splits.
 - [`docs/action_schema.md`](docs/action_schema.md): action kinds, serialization, control interfaces.
