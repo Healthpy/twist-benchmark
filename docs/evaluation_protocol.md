@@ -41,6 +41,21 @@ checks.
 Earlier configurations keep the v1.2 behaviour: `objective` defaults to `model`, and the
 calibration is off unless `target_effect_error` is set. Nothing measured under v1.0–v1.2 changes.
 
+**Final release (Week 12, 2026-12-21).** The protocol released with `twist_v1` is v1.3, with no
+change in Weeks 10–12. Every campaign result was measured under it.
+
+The Week 11–12 analyses add reporting, not protocol:
+- report-time ablations;
+- the post hoc already-at-target and classifier-accuracy checks;
+- the claim–evidence matrix ([`claim_evidence_matrix.md`](claim_evidence_matrix.md)).
+
+Proposed for the next version (not applied to any reported result):
+- select flip candidates with both $h(x)\ne y^*$ and $\ell^*(x)\ne y^*$, or report both
+  populations ([`known_failure_modes.md`](known_failure_modes.md) §1.1);
+- declare the actionable channels to every regime, or report invalid actions per family;
+- define an evaluation procedure for third-party methods on the hidden splits
+  ([`red_team_review.md`](red_team_review.md) §8).
+
 ## 1. Purpose
 
 TWIST evaluates counterfactual explanations of time-series classifiers **against a world**, not

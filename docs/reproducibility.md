@@ -8,7 +8,10 @@ make check              # ruff, mypy, pytest (incl. deterministic-seed and artif
 make toy                # end-to-end toy run
 ```
 
-Containers: `docker build -t twist .` (CPU) or `make container` (Apptainer, for Snellius/HPC).
+Containers: `docker build -t twist .` or `make container` (Apptainer). Both install the campaign
+lock file (`requirements-campaign.lock.txt`). Building either needs root, a suid Apptainer or
+unprivileged user namespaces; Snellius interactive nodes have none of these, so the recipes are
+untested there ([`reproducibility_audit.md`](reproducibility_audit.md) §4).
 On shared nodes set `TWIST_NUM_THREADS` (default 1); under SLURM `SLURM_CPUS_PER_TASK` is used.
 
 ## External data (energy bridge)
@@ -104,5 +107,29 @@ their CIs, not digit for digit.
 
 ## Clean-room checklist (Week 12)
 
-1. install package; 2. generate a development world; 3. train one classifier; 4. run two
-explainers; 5. compute all metrics; 6. reproduce one figure; 7. export one action certificate.
+1. install the package;
+2. generate a development world;
+3. train one classifier;
+4. run two explainers;
+5. compute all metrics;
+6. reproduce one figure;
+7. export one action certificate.
+
+All seven steps were run from a fresh clone with an empty package cache, and all passed. A full
+campaign task re-run in that environment was identical. Results, commands and the failures found
+on the way are in [`reproducibility_audit.md`](reproducibility_audit.md).
+
+## Release artifact
+
+`python scripts/build_release.py --out DIR [--ref COMMIT] [--with-records]` builds the anonymized
+release tarball. It contains:
+- the source at a commit, without git history;
+- the paper outputs;
+- the suite cards and the public dev/val mechanisms;
+- the campaign reports, run summaries, certificates, classifier checkpoints, manifests and the
+  checksum list.
+
+Hidden mechanisms and seeds are excluded or redacted. The build fails if any hidden world seed or
+any string from the local deny-list (`~/.twist/anon_denylist.txt`, not in the repository) appears
+in a staged text file. The per-run `records.json` files (≈ 28 GB for the core study) are included
+only with `--with-records`.

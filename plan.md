@@ -1678,6 +1678,23 @@ Update abstract and introduction to emphasize:
 - No main claim relies on undocumented post hoc selection.
 - Every paper table has an associated machine-readable result file.
 
+
+#### Status (2026-12-21)
+
+*Done, with three items open.*
+- **Clean-room reproduction passes:** the 7 plan steps; tables and figures identical; a campaign
+  task re-run identical ([audit](docs/reproducibility_audit.md)).
+- **Release:** an anonymized bundle builder with leak checks (`scripts/build_release.py`), a
+  LICENSE, and container recipes pinned to the lock file.
+- **Claims:** a [claim–evidence matrix](docs/claim_evidence_matrix.md) (five claims corrected) and
+  an [internal red-team review](docs/red_team_review.md).
+- **Manuscript:** an abstract and introduction drafted in
+  [`docs/manuscript/abstract_introduction.md`](docs/manuscript/abstract_introduction.md).
+- **Open:**
+  - container builds untested on Snellius;
+  - external review and domain-expert review of the energy bridge;
+  - backup of the campaign artifacts.
+
 ***
 
 # 4. Detailed Work Packages

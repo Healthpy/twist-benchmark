@@ -15,6 +15,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -322,9 +323,11 @@ class Paper:
         self.record(
             "Table 3",
             path,
-            "Action methods are brittle under mechanism shifts (R4 lasso C 0.75 → 0.36 under a 25% "
-            "coefficient shift, flagged brittle); trajectory baselines show no significant "
-            "mechanism-shift drop from a low base; the decision-threshold shift lowers every method.",
+            "The fitted-mechanism action method is brittle under mechanism shifts (R4 lasso C "
+            "0.75 → 0.36 under a 25% coefficient shift, flagged brittle; the oracle controls lose "
+            "similarly); trajectory baselines show no significant mechanism-shift drop from a low "
+            "base; every method's point estimate is lower under the decision-threshold shift (no "
+            "paired CI for that shift).",
             ["robustness", "core", "core_manifest"],
         )
         return path
@@ -404,11 +407,41 @@ class Paper:
     @staticmethod
     def _reports_probability(run_dir: Path) -> dict[str, bool]:
         out: dict[str, bool] = {}
-        for r in read_json(run_dir / "records.json"):
-            out[r["explainer"]] = out.get(r["explainer"], False) or (
-                r.get("p_target_reported") is not None
+        if (run_dir / "records.json").exists():
+            for r in read_json(run_dir / "records.json"):
+                out[r["explainer"]] = out.get(r["explainer"], False) or (
+                    r.get("p_target_reported") is not None
+                )
+            return out
+        # release artifact without per-run records: the certificates carry the same field
+        # (methods without certificates, e.g. the abstaining control, count as "no")
+        for c in sorted((run_dir / "certificates").glob("*.json")):
+            d = read_json(c)
+            out[d["explainer"]] = out.get(d["explainer"], False) or (
+                d.get("uncertainty", {}).get("p_target_model") is not None
             )
         return out
+
+    def _shipped_figure(self, item: str, name: str, keys: list[str], why: str) -> Path:
+        """Keep a figure that cannot be rebuilt from the available inputs (e.g. the release
+        artifact, which withholds hidden worlds): copy the shipped file and its manifest claim."""
+        shipped = Path("paper/figures") / f"{name}.pdf"
+        if not shipped.exists():
+            raise FileNotFoundError(f"{item}: {why}, and no shipped {shipped} to keep")
+        path = self.out / "figures" / f"{name}.pdf"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for suffix in (".pdf", ".png"):
+            src = shipped.with_suffix(suffix)
+            if src.exists() and src.resolve() != path.with_suffix(suffix).resolve():
+                shutil.copy2(src, path.with_suffix(suffix))
+        claim = ""
+        manifest = Path("paper/results_manifest.csv")
+        if manifest.exists():
+            with manifest.open(encoding="utf-8") as f:
+                claim = next((r["claim"] for r in csv.DictReader(f) if r["table_id"] == item), "")
+        print(f"{item}: {why}; kept the shipped figure")
+        self.record(item, path, claim, keys, f"not rebuilt: {why}; shipped figure kept")
+        return path
 
     def table_a1(self) -> Path:
         from twist.evaluation.study import a1_markdown
@@ -449,8 +482,9 @@ class Paper:
             "Table A2",
             path,
             "With graph corruption covering the error range, world success rises with graph F1 "
-            "(H1 supported); not knowing the graph (PCMCI vs true graph, same fitter) has no "
-            "detectable cost (H2 not supported).",
+            "(H1 supported); on these 10 challenge worlds the true graph shows no detectable "
+            "advantage over PCMCI with the same fitter (H2 not supported, +0.018 [−0.042, +0.093]), "
+            "whereas on the 100 core test worlds it does (+0.042 [+0.016, +0.069]).",
             ["discovery", "discovery_frozen"],
         )
         return path
@@ -757,8 +791,9 @@ class Paper:
         self.record(
             "Figure 4",
             path,
-            "Degradation is shift- and method-specific: action methods lose most under mechanism "
-            "shifts, every method loses under the decision-threshold shift (Table 3 for CIs).",
+            "Degradation is shift- and method-specific: the action method and the oracle controls "
+            "lose most under mechanism shifts; every method's point estimate is lower under the "
+            "decision-threshold shift (Table 3).",
             ["robustness", "core_manifest"],
         )
         return path
@@ -773,6 +808,13 @@ class Paper:
         cs = self.cfg["case_study"]
         run = Path(cs["run"])
         info = read_json(run / "run_info.json")
+        if not (run / "records.json").exists() or not Path(info["world_dir"]).exists():
+            return self._shipped_figure(
+                "Figure 5",
+                "fig5_case_study",
+                ["core"],
+                "needs the hidden world and the run's per-explanation records",
+            )
         recs = read_json(run / "records.json")
         base = {
             r["factual_id"]: r
@@ -908,8 +950,9 @@ class Paper:
             "Figure 6",
             path,
             "Tolerance choices do not drive conclusions: D and CF-faith are flat for most methods "
-            "from τ = 1e-5 to 1e-2; at τ = 0.1 the action method's D halves and its CF-faith "
-            "rises, but the D ranking stays stable across the range (Kendall τ ≥ 0.94).",
+            "from τ = 1e-5 to 1e-2; the action method's D falls from 19 (τ = 1e-3) to 12 (1e-2) "
+            "and 8 (0.1) and its CF-faith rises at 0.1, but the D ranking stays stable across the "
+            "range (Kendall τ ≥ 0.94).",
             ["robustness", "core_manifest"],
         )
         return path
@@ -984,7 +1027,7 @@ class Paper:
         self.record(
             "Figure 7",
             path,
-            "Recourse tolerates spurious edges but not missing ones: world success falls with "
+            "Recourse tolerates spurious edges but not missing ones: world success rises with "
             "graph F1 across discovered and corrupted graphs (H1, ρ = +0.36 [+0.11, +0.59]).",
             ["discovery", "discovery_frozen"],
         )

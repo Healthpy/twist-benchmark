@@ -197,9 +197,28 @@ Statistical units are world → classifier → factual unit → explainer seed
 
 ## Results so far
 
-All numbers below are from dev worlds; hidden test and challenge worlds are reserved for the full
-campaign. Full details are in [`docs/decision_log.md`](docs/decision_log.md) and the reports
-under `artifacts/`.
+### Week 10 campaign (hidden test worlds)
+
+100 hidden test worlds × GRU/TCN × 100 flip candidates, plus robustness (20 worlds), discovery on
+the challenge split (10 worlds) and the energy bridge (5 worlds). The paper tables and figures are
+built by `python scripts/make_paper_figures.py`. Every claim is checked in
+[`docs/claim_evidence_matrix.md`](docs/claim_evidence_matrix.md).
+
+- Trajectory explainers flip the classifier (A 0.96–1.00) but reach the world target in 0.18–0.50
+  of scorable units, with Δtotal > 0 in 100/100 worlds.
+- Action recourse with a fitted or discovered mechanism reaches ITT world success of 0.58–0.64.
+  The exact mechanism adds +0.04 [0.02, 0.08].
+- Without its declaration, the same proposal loses 0.21–0.26.
+- R4 lasso is brittle under a 25% mechanism-coefficient shift.
+- World success rises with graph F1 (ρ = +0.36).
+- All certificates re-audit, and a task re-run is identical.
+- Post hoc: 16% of flip candidates already meet the world target. Among the rest, the gap is
+  wider (Appendix I.6).
+
+### Development (Weeks 3–9, dev worlds)
+
+The numbers in this subsection are from dev worlds. Full details are in
+[`docs/decision_log.md`](docs/decision_log.md) and the reports under `artifacts/`.
 
 | Week | Result |
 |---|---|
@@ -282,7 +301,7 @@ scripts/              CLI wrappers, SLURM batch scripts, energy-profile fetcher
 tests/                worlds, replay, actions, metrics, controls, mechanisms, robustness,
                       evaluation (statistics, validity, study), reproducibility
 artifacts/            generated suites, runs and reports (git-ignored)
-docs/                 protocol v1.2, specifications, cards, energy domain, decision log
+docs/                 protocol v1.3, specifications, cards, energy domain, decision log
 paper/                figures, tables, appendix, results manifest
 ```
 
@@ -301,6 +320,12 @@ paper/                figures, tables, appendix, results manifest
 - [`docs/reproducibility.md`](docs/reproducibility.md): environment, manifests, determinism.
 - [`docs/decision_log.md`](docs/decision_log.md): every decision and deviation from the plan, week by week.
 - [`docs/benchmark_card.md`](docs/benchmark_card.md), [`docs/dataset_card.md`](docs/dataset_card.md).
+- [`docs/evaluation_api.md`](docs/evaluation_api.md): how to evaluate a new method.
+- [`docs/known_failure_modes.md`](docs/known_failure_modes.md), [`docs/limitations_and_ethics.md`](docs/limitations_and_ethics.md).
+- [`docs/appendix/`](docs/appendix/README.md): paper appendices A–K.
+- [`docs/claim_evidence_matrix.md`](docs/claim_evidence_matrix.md), [`docs/red_team_review.md`](docs/red_team_review.md), [`docs/reproducibility_audit.md`](docs/reproducibility_audit.md).
+
+Licence: MIT ([`LICENSE`](LICENSE)). The optional PCMCI dependency (tigramite) is GPL-3.0.
 
 ## Roadmap status
 
@@ -315,7 +340,8 @@ paper/                figures, tables, appendix, results manifest
 | 7 | Shifts, stability, tolerance sensitivity, uncertainty, robustness | **done**: 3/3 checks |
 | 8 | Statistical protocol, benchmark validity, pilot multi-world study, protocol v1.0 | **done**: validity 9/9; study checks 2/4 (two controls fail on the CI rule; see results) |
 | 9 | Causal discovery as a mechanism source; semi-synthetic realism bridge | **done**: discovery 3/3 checks (+0.24 cost of not knowing the graph); energy bridge 3/3 checks, HE1 and HE2 supported. Domain-expert review pending |
-| 10 | Full experiment campaign (reduced: 2 classifiers, 100 test worlds) | **in progress**: controls strengthened, and both pass on dev worlds (R6 C 0.96 [0.90, 1.00]; calibrated mechanism-wrong CF-faith 0.00 [0.00, 0.01]); configs written; suite build, freeze and runs pending |
-| 11–12 | Analysis, publication package | not started |
+| 10 | Full experiment campaign (reduced: 2 classifiers, 100 test worlds) | **done**: 5 studies, all certificates re-audit; [`campaign_completion_report.md`](docs/campaign_completion_report.md) |
+| 11 | Paper tables, figures, appendices A–K, documentation | **done**: [`docs/appendix/`](docs/appendix/README.md) |
+| 12 | Clean-room reproduction, release artifact, claim audit, red-team review | **done**: [`reproducibility_audit.md`](docs/reproducibility_audit.md), [`claim_evidence_matrix.md`](docs/claim_evidence_matrix.md), [`red_team_review.md`](docs/red_team_review.md) |
 
 The TSCausalCF method is being developed separately and will plug in through the explainer API.

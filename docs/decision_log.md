@@ -1003,3 +1003,65 @@ are built, and the change is checked on dev worlds before the freeze.
    - The API guide's example explainer was run end to end on the toy world and passes
      `twist audit`. Its first version failed the audit for a missing `selection_objective`, so the
      guide now states that the field is required.
+
+## Week 12 — 2026-12-21 (reproducibility audit, release, claim audit)
+
+1. **Clean-room reproduction** (task 1; [`reproducibility_audit.md`](reproducibility_audit.md)).
+   - Setup: a fresh clone of `ce5eebd` with an empty package cache, installed from
+     `requirements-campaign.lock.txt`.
+   - Results:
+     - all 267 tests pass;
+     - `spring_dev_000` regenerates bit for bit;
+     - the minimal benchmark (one world, the campaign GRU, NUN and R4 lasso) runs and its audit
+       passes;
+     - all 12 paper tables rebuild byte-identically and all 7 figures pixel-identically;
+     - a full re-run of the Figure 5 case-study task matches all 5,300 records.
+   - This adds a clean-install, different-CPU-model check to the Week 10 re-run.
+2. **Container recipes pinned to the lock file.** `Dockerfile` and `apptainer.def` installed only
+   the `dev` extra, with unpinned versions, and so lacked cfts and tigramite. Both now install the
+   lock file (with `git` for the pinned cfts commit) and the package with `--no-deps`, on
+   `python:3.11.15-slim`.
+   - Neither can be built on Snellius interactive nodes: no suid Apptainer and no unprivileged
+     user namespaces. The recipes stay untested (open).
+3. **Licence.** MIT, "Copyright (c) 2026 The TWIST authors", chosen by the authors for anonymous
+   review; names go in at camera-ready.
+4. **Release artifact** (task 2). `scripts/build_release.py` builds an anonymized tarball from a
+   commit.
+   - Hidden worlds are redacted: the world block of resolved configs is reduced to id and family,
+     and `world_seed` is removed from certificates and manifests. Hidden mechanisms, world
+     directories and explanation arrays are left out.
+   - `plan.md` is left out: it is internal planning that names the earlier submission.
+   - Two scans fail the build if anything leaks:
+     - hidden world seeds (read locally, never printed);
+     - a local deny-list kept outside the repository.
+   - The first trial failed the scan on absolute scratch paths recorded by the Week 10 re-run;
+     the bundler now rewrites recorded outside output directories.
+   - Per-run `records.json` (≈ 28 GB) are opt-in.
+   - Trial bundle: 73 MB, 22,377 files. From the bundle alone, all tables and six figures rebuild
+     identically. Figure 5 needs a hidden world, so the builder keeps the shipped figure and
+     notes it in the manifest.
+   - Table 4 falls back to certificates when records are absent.
+5. **Claim audit** (task 3; [`claim_evidence_matrix.md`](claim_evidence_matrix.md)). 36 claims
+   classified by type.
+   - Five generated claim texts were corrected or softened in `twist.reporting.paper`:
+     - Figure 7 said world success "falls with" graph F1; it rises;
+     - Table A2 generalised "no detectable cost of not knowing the graph" from the 10 challenge
+       worlds, although the core study shows +0.042 [+0.016, +0.069];
+     - Table 3 said "action methods are brittle" from one method;
+     - Table 3 and Figure 4 said "every method loses" under the decision-threshold shift without
+       a paired CI;
+     - Figure 6 said the R4-lasso D "halves" instead of giving the values.
+   - No numbers changed.
+6. **Internal red-team review** (task 4; [`red_team_review.md`](red_team_review.md)). Two
+   objections stand and must be stated in the paper:
+   - The action-versus-trajectory comparison is confounded with information access; only the
+     no-declaration ablation compares output types at equal information.
+   - The action methods' advantage disappears in regime worlds (0.22–0.28 against NativeGuide's
+     0.24), where the action space is undeclared.
+   - The review is internal; an external one is still needed.
+7. **Manuscript.** There is no LaTeX source in the repository. A new abstract and introduction are
+   drafted in [`manuscript/abstract_introduction.md`](manuscript/abstract_introduction.md), with
+   every claim tagged to its matrix row, for the authors to integrate.
+8. **Protocol.** v1.3 is the final protocol of this release, unchanged since the campaign. Changes
+   proposed for the next version are listed in `evaluation_protocol.md`; none is applied to a
+   reported result.

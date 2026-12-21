@@ -1,9 +1,11 @@
 Bootstrap: docker
-From: python:3.11-slim
+From: python:3.11.15-slim
 
 %files
+    requirements-campaign.lock.txt /opt/twist/requirements-campaign.lock.txt
     pyproject.toml /opt/twist/pyproject.toml
     README.md /opt/twist/README.md
+    LICENSE /opt/twist/LICENSE
     src /opt/twist/src
     configs /opt/twist/configs
     scripts /opt/twist/scripts
@@ -11,8 +13,12 @@ From: python:3.11-slim
     Makefile /opt/twist/Makefile
 
 %post
+    apt-get update && apt-get install -y --no-install-recommends git make
+    rm -rf /var/lib/apt/lists/*
     cd /opt/twist
-    pip install --no-cache-dir -e ".[dev]"
+    # exact package versions of the Week 10 campaign, then the package itself without resolving
+    pip install --no-cache-dir -r requirements-campaign.lock.txt
+    pip install --no-cache-dir --no-deps -e .
 
 %environment
     export TWIST_NUM_THREADS=${SLURM_CPUS_PER_TASK:-1}
@@ -22,4 +28,4 @@ From: python:3.11-slim
     cd /opt/twist && exec python -m twist.cli "$@"
 
 %labels
-    Description TWIST benchmark (GPU-capable torch wheels from PyPI)
+    Description TWIST benchmark: campaign lock file (torch from PyPI, CUDA-capable)
