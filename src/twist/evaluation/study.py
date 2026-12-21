@@ -109,7 +109,8 @@ def load_study_records(run_dirs: list[Path]) -> tuple[list[dict], list[dict]]:
         T = int(cfg["world"]["params"].get("T", 50))
         for r in read_json(d / "records.json"):
             method_reading = NATIVE if (r["native_action"] or r["reading"] == NATIVE) else FIRST
-            if r["reading"] not in (method_reading, FULL):
+            # action-native first-slice readings exist only under ablation A1 (readings_for_native)
+            if r["reading"] not in (method_reading, FULL, FIRST if r["native_action"] else FULL):
                 continue
             s = {k: r.get(k) for k in KEEP}
             s["cost"] = (r.get("costs") or {}).get("magnitude")
@@ -316,6 +317,64 @@ def paired_comparisons(
     return out
 
 
+def a1_ablation(records: list[dict], n_boot: int) -> dict[str, Any]:
+    """Ablation A1: action-native methods scored as if they had declared no action.
+
+    The same proposal is read by the trajectory adapters (first changed slice, full changed
+    schedule) and compared, paired within units, with its declared action. Empty when the runs
+    were made without ``readings_for_native``.
+    """
+    native = [r for r in records if r["native_action"]]
+    by: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in native:
+        by[(r["explainer"], r["reading"])].append(r)
+    methods = sorted({m for m, rd in by if rd == FIRST})
+    tables = {
+        rd: method_table([r for r in native if r["explainer"] in methods], n_boot, reading=rd)
+        for rd in (NATIVE, FIRST, FULL)
+    }
+    paired = {
+        m: {
+            rd: paired_difference(
+                by[(m, NATIVE)], by[(m, rd)], world_success_itt, n_boot, seed=derive_seed(0, m, rd)
+            )
+            for rd in (FIRST, FULL)
+        }
+        for m in methods
+    }
+    return {"methods": methods, "tables": tables, "paired": paired}
+
+
+def a1_markdown(a1: dict[str, Any]) -> list[str]:
+    """Markdown lines of the A1 ablation section."""
+    L = [
+        "### Ablation A1: action-native methods read as if they declared no action",
+        "",
+        "The same proposal scored by its declared action (native) and by the trajectory "
+        "adapters. Paired Δ = world success (ITT) native − reading, on identical units.",
+        "",
+        "| method | reading | world success (ITT) | A | C | Δtotal | action timesteps | "
+        "Δ native − reading [95% CI] |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for m in a1["methods"]:
+        for rd in (NATIVE, FIRST, FULL):
+            t = a1["tables"][rd].get(m)
+            if t is None:
+                continue
+            d = a1["paired"][m].get(rd)
+            if d and np.isfinite(d["ci"][0]):
+                dtxt = f"{d['mean_diff']:+.3f} [{d['ci'][0]:+.3f}, {d['ci'][1]:+.3f}]"
+            else:
+                dtxt = "reference" if rd == NATIVE else "–"
+            L.append(
+                f"| {m}{' ‡' if t['is_control'] else ''} | {rd} | "
+                f"{_ci(t['world_success_itt'])} | {_ci(t['A'])} | {_ci(t['C'])} | "
+                f"{_ci(t['delta_total'])} | {_ci(t['action_timesteps'], '.1f')} | {dtxt} |"
+            )
+    return L
+
+
 def draft_replication(records: list[dict], baselines: list[str], n_boot: int) -> dict[str, Any]:
     """Per world: paired within-unit Δtotal = 1{h(x̂)=y*} − 1{ℓ*(x^A)=y*} of the trajectory
     baselines (first-slice reading, scorable), averaged per unit over methods and seeds."""
@@ -395,6 +454,7 @@ def build_study_report(cfg: StudyConfig, run_dirs: list[Path]) -> Path:
     log.info("study report: %d records from %d runs", len(records), len(infos))
     table = method_table(records, cfg.n_boot)
     full = method_table([r for r in records if not r["native_action"]], cfg.n_boot, reading=FULL)
+    a1 = a1_ablation(records, cfg.n_boot)
     exact = [r for r in records if r["family"] in EXACT_FAMILIES]
     exact_table = method_table(exact, cfg.n_boot)
     methods = sorted(m for m, t in table.items() if not t["is_control"])
@@ -472,6 +532,7 @@ def build_study_report(cfg: StudyConfig, run_dirs: list[Path]) -> Path:
         front,
         checks,
         figs,
+        a1,
     )
     path = out / f"{stem}.md"
     path.write_text(md, encoding="utf-8")
@@ -481,6 +542,7 @@ def build_study_report(cfg: StudyConfig, run_dirs: list[Path]) -> Path:
             "checks": checks,
             "table": table,
             "full_schedule_table": full,
+            "a1_ablation": a1,
             "exact_table": exact_table,
             "paired": comps,
             "replication": replication,
@@ -514,6 +576,7 @@ def _markdown(
     front,
     checks,
     figs,
+    a1=None,
 ) -> str:
     worlds = sorted({i["world_id"] for i in infos})
     archs = sorted({i["architecture"] for i in infos})
@@ -572,6 +635,8 @@ def _markdown(
             f"{_ci(t['C'])} | {_ci(t['delta_total'])} | {_ci(t['action_timesteps'], '.1f')} | "
             f"{_ci(t['E_replay_median'], '.2g')} |"
         )
+    if a1 and a1["methods"]:
+        L += ["", *a1_markdown(a1)]
     L += [
         "",
         "## Paired method comparisons",

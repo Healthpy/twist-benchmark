@@ -797,3 +797,90 @@ are built, and the change is checked on dev worlds before the freeze.
         is `spring_challenge_009`, as predicted.
     - The build log no longer prints hidden worlds' sampled factors, which the public manifest
       already withholds. `logs/` is git-ignored and was never committed.
+14. **Campaign run** (2026-12-08, 4 SLURM jobs on `rome`, code fingerprint `133f06ae7a0e20d3`,
+    freeze `configs/campaign_freeze.json`; `--check` still reports the freeze intact).
+
+    | job | config | elapsed | CPUs | SBU | outcome |
+    |---|---|---|---|---|---|
+    | 30392033 | `campaign_core` | 2 h 10 min | 64 | ≈ 139 | 200/200 runs, report written |
+    | 30392035 | `campaign_robustness` | 46 min | 32 | ≈ 24 | 127 runs + 13 skipped by design; report crashed (item 15) |
+    | 30392036 | `campaign_discovery_challenge` | 25 min | 16 | ≈ 7 | 10/10 runs, report written |
+    | 30392037 | `campaign_bridge` | 15 min | 16 | ≈ 4 | 5/5 runs, report written |
+
+    - Total ≈ 174 SBU, below the 230–310 estimate (item 11).
+    - **Not run, by design** (logged as skipped by the runner, not failures):
+      - the 20 statespace worlds have no oracle-abduction rows (R5 `ActionRecourse`,
+        `PearlSCMRecourse`, `OracleActionRecourse`, `FullScheduleOracle`, mechanism-wrong edit).
+        Those need exact abduction from observations, which partially observed worlds lack. R5
+        comparisons and the control checks therefore cover 80 worlds;
+      - robustness: `delete_edges` needs linear dynamics, so it was skipped on the nonlinear
+        and regime worlds (8 tasks), and the threshold shift needs a threshold label (5 tasks:
+        3 spring, 1 nonlinear, 1 statespace world with other label types). 127 + 13 = 140.
+15. **Robustness report crash and fix** (report code only; no run changed).
+    - Cause: an explanation without a proposal is stored as an empty `(0, 0)` array. On
+      `linear_test_000`, LatentCF found no target flip for one seed on 5 units, and the
+      seed-variability step stacked that empty array with the full-size proposals of the other
+      seeds (`ValueError: all input arrays must have the same shape`).
+    - Fix (`robustness.py`): proposals that are empty or non-finite are dropped before the
+      tolerance profile and the seed-variability step. The tolerance profile already dropped
+      non-finite proposals, so its numbers do not change. A regression test injects an empty
+      proposal; it fails without the fix and passes with it.
+    - `twist robustness` gained `--report-only`, like `study`, `discovery` and `bridge`. It
+      reuses the finished runs even though the code fingerprint changed, with a warning per run.
+    - Rebuilt on the interactive node: `campaign_robustness__20261215T151320Z`. All three
+      Week-7 checks **pass**.
+16. **Ablation A1 table** (`readings_for_native`, item 7).
+    - The runs stored the readings, but the study report had no table for them. `study.py` now
+      has `a1_ablation` / `a1_markdown`, and `--report-only` includes the section.
+    - A full `study --report-only` rebuild of the core campaign (≈ 1M slim records) was killed
+      on the interactive node during loading (peak ≥ 4 GB) and was not retried on SLURM.
+      `scripts/a1_ablation_report.py` loads only the 420,000 action-native records (peak 1.6 GB)
+      and writes `campaign_core__20261216T145702Z__a1_ablation.{md,json}` next to the core report.
+      The main core report (2026-12-08) is unchanged.
+    - Its native rows reproduce the main table (e.g. R4 lasso 0.64 [0.57, 0.71]).
+17. **Results: core study** (`campaign_core__20261208T182620Z`; 100 test worlds × GRU/TCN ×
+    100 units × 3 seeds). All four Week-8 checks **pass**.
+    - **The model–world gap replicates in 100/100 worlds** (all five families): Δtotal = A − C
+      has a 95% CI above 0 in every world.
+    - Trajectory baselines flip the classifier (A 0.96–1.00) but reach the world target far less
+      often: C from 0.19 (COMTE) to 0.50 (NativeGuide); ITT world success 0.13–0.44.
+    - Action recourse with a mechanism model: ITT world success 0.58–0.64 (R3, R4 lasso, R4
+      PCMCI, R5), paired +0.37 to +0.43 over NUN.
+    - R3 vs R4 lasso: −0.018 [−0.043, +0.004], no detectable cost of the discovered graph. The
+      true mechanism (R5) beats R3 by 0.059 [0.024, 0.102] and lasso by 0.043 [0.016, 0.075].
+    - Full-schedule reading of trajectory methods raises world success a lot (COMTE 0.19 → 0.88)
+      at ~100 changed timesteps, so it is not a compact action.
+    - The world-objective oracle reaches the target in 0.88 of units, but the classifier agrees
+      in only 0.49: the gap runs in both directions.
+    - All 11 control conditions are met (positive and negative).
+    - **A1:** reading the same proposal as an undeclared trajectory costs action-native methods
+      0.21–0.26 world success under the first-slice reading (all CIs above 0). The full-schedule
+      reading matches or slightly beats the native action (−0.10 to 0.00) but edits ~23–25
+      timesteps instead of 3, because it replays the world's own downstream response as
+      interventions.
+18. **Results: robustness** (`campaign_robustness__20261215T151320Z`; 20 test worlds, GRU).
+    - Mechanism shifts are where action methods are brittle: R4 lasso drops from 0.75 to 0.36
+      under a 25% coefficient shift (largest drop 0.39 [0.21, 0.58], flagged brittle).
+      `PearlSCMRecourse` and `OracleActionRecourse` drop similarly (0.34, 0.46).
+    - Trajectory baselines show no significant mechanism-shift drop, but from a low base
+      (C 0.15–0.27, NativeGuide 0.57).
+    - The decision-threshold shift lowers every method.
+    - `p_robust` over the mechanism ensemble: 0.16–0.51.
+    - The D ranking is stable over the tolerance range (Kendall τ ≥ 0.94).
+19. **Results: discovery on the challenge split** (`campaign_discovery_challenge__20261208T164059Z`).
+    - Graph recovery F1: lasso 0.87, PCMCI 0.82, VAR-LiNGAM 0.74.
+    - Neither pre-declared hypothesis is supported: H1 ρ(F1, success) = +0.12 [−0.37, +0.53];
+      H2 cost of not knowing the graph (R3 − PCMCI) = +0.02 [−0.04, +0.09]. With 10 worlds and
+      60 units this is low-powered.
+    - The check `corruption_spans_graph_error` **fails** because the campaign config has no
+      corrupted-graph rows. That ablation was neither kept nor dropped in item 6: it was simply
+      omitted. Corruption ran on dev worlds (After Week 8, item 14). Recorded here as an
+      omission; whether to add a corruption run is open.
+20. **Results: energy bridge** (`campaign_bridge__20261208T163139Z`; 5 hidden energy test worlds).
+    - All three checks pass; HE1 (+0.05 [+0.02, +0.08]) and HE2 (+0.54 [+0.34, +0.72]) are
+      supported.
+    - Constraint-blind battery dispatch reaches the world target in 0.33 of units, but 0.99 of
+      those actions break a domain constraint (mostly `soc_capacity`).
+    - The world-objective R6 dispatch gives the most domain-acceptable actions (0.19).
+    - Trajectory explainers produce no usable action: every edit touches non-actionable
+      channels (weather, demand forecasts).

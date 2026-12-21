@@ -119,7 +119,18 @@ def _robustness(args: argparse.Namespace) -> None:
     cfg = load_robustness_config(args.config)
     if args.jobs:
         cfg.jobs = args.jobs
-    print(f"wrote {build_robustness_report(cfg, run_robustness(cfg))}")
+    if args.report_only:
+        from twist.evaluation.multiworld_runner import completed_run
+        from twist.evaluation.robustness import make_robustness_tasks
+
+        runs = [
+            d
+            for exp, _ in make_robustness_tasks(cfg)
+            if (d := completed_run(exp, same_code=False)) is not None
+        ]
+        print(f"wrote {build_robustness_report(cfg, runs)}")
+    else:
+        print(f"wrote {build_robustness_report(cfg, run_robustness(cfg))}")
 
 
 def _validity(args: argparse.Namespace) -> None:
@@ -267,6 +278,9 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("robustness", help="shifts, perturbation stability, uncertainty, tolerance")
     p.add_argument("--config", default="experiments/robustness.yaml")
     p.add_argument("--jobs", type=int, default=None)
+    p.add_argument(
+        "--report-only", action="store_true", help="rebuild the report from finished runs"
+    )
     p.set_defaults(func=_robustness)
 
     p = sub.add_parser("validity", help="construct and discriminant validity of the metrics")

@@ -102,3 +102,34 @@ def test_readings_for_native_adds_ablation_readings_only_when_asked(setup) -> No
 def test_off_ablation_switch_is_not_serialized() -> None:
     assert "readings_for_native" not in EvaluationConfig().model_dump()
     assert EvaluationConfig(readings_for_native=True).model_dump()["readings_for_native"] is True
+
+
+def test_a1_ablation_table_pairs_native_with_its_readings(setup) -> None:
+    from twist.evaluation.study import KEEP, a1_ablation
+
+    world, clf, xs, ids, tg = setup
+    ex = build_explainer("PearlSCMRecourse", steps=20, t0_fracs=[0.5]).explain(
+        xs, ids, tg, build_context("R5", clf, world)
+    )
+    recs = evaluate_explanations(world, clf, xs, ex, EvaluationConfig(readings_for_native=True))
+    rows = []
+    for r in recs:  # the slim study records, as load_study_records builds them
+        s = {k: r.get(k) for k in KEEP}
+        s.update(
+            cost=(r.get("costs") or {}).get("magnitude"),
+            T=xs.shape[1],
+            world_id="w",
+            architecture="a",
+            unit=r["factual_id"],
+            explainer_seed=0,
+            is_control=True,
+            method_reading=r["reading"] == "native",
+        )
+        rows.append(s)
+    a1 = a1_ablation(rows, n_boot=20)
+    assert a1["methods"] == ["PearlSCMRecourse"]
+    assert set(a1["tables"]) == {"native", "first_change_atomic", "full_changed_schedule"}
+    for rd in ("first_change_atomic", "full_changed_schedule"):
+        assert a1["paired"]["PearlSCMRecourse"][rd]["n_units"] == len(ids)
+    # without the ablation readings there is nothing to tabulate
+    assert a1_ablation([r for r in rows if r["reading"] == "native"], n_boot=20)["methods"] == []

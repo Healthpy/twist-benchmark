@@ -291,3 +291,19 @@ def test_mini_robustness_report(tmp_path, monkeypatch):
         assert s in text
     assert "every_headline_metric_has_uncertainty | **PASS**" in text
     assert "every_method_has_tolerance_profile | **PASS**" in text
+
+    # a seed without a proposal is stored as an empty array; the report must skip it (Week 10)
+    import numpy as np
+
+    import twist.evaluation.robustness as rob
+
+    real = rob._proposals
+
+    def with_empty(info, records):
+        out = real(info, records)
+        for pmap in out.values():
+            pmap[next(iter(pmap))] = np.zeros((0, 0))
+        return out
+
+    monkeypatch.setattr(rob, "_proposals", with_empty)
+    assert "Method robustness cards" in build_robustness_report(cfg, runs).read_text()

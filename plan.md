@@ -1360,6 +1360,18 @@ No unlogged changes after this point.
 - Pending: build `twist_v1` on SLURM, freeze, submit the campaign, then monitoring and the
   completion report.
 
+#### Status (2026-12-16)
+
+*Campaign run; results logged.* Decision log, Week 10, items 14–20.
+- All four jobs ran (≈ 174 SBU). Core, discovery and bridge reports were written by the jobs; the
+  robustness report crashed on an empty proposal and was rebuilt from the stored runs after a
+  report-code fix.
+- The A1 ablation table is in `campaign_core__20261216T145702Z__a1_ablation.md`.
+- Open:
+  - the discovery corruption ablation was omitted from the campaign config (check FAIL);
+  - the monitoring summaries (task 4), the completion report, and artifact checksums/backup
+    (deliverables).
+
 #### 2. Run core matrix
 
 Minimum recommended matrix:

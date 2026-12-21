@@ -280,7 +280,14 @@ def build_robustness_report(cfg: RobustnessConfig, run_dirs: list[Path]) -> Path
         }
         scale = data["x"].reshape(-1, data["x"].shape[-1]).std(0)
         for m, pmap in props.items():
-            recs_m = [run_recs[e] for e in pmap if e in run_recs]
+            # explanations without a proposal are stored as empty arrays (e.g. a seed on which
+            # LatentCF found no target flip): they have nothing to profile or compare across seeds
+            shape = data["x"].shape[1:]
+            recs_m = [
+                run_recs[e]
+                for e, p in pmap.items()
+                if e in run_recs and p.shape == shape and np.all(np.isfinite(p))
+            ]
             first = [r for r in recs_m if r.get("explainer_seed") in (seed0, None)]
             if first:  # tolerance profile on the first-seed proposals
                 P = np.stack([pmap[r["explanation_id"]] for r in first])
@@ -293,9 +300,7 @@ def build_robustness_report(cfg: RobustnessConfig, run_dirs: list[Path]) -> Path
                     profiles[m][tau].append(v)
             by_unit: dict[int, list[np.ndarray]] = defaultdict(list)  # seed variability
             for r in recs_m:
-                p = pmap[r["explanation_id"]]
-                if np.all(np.isfinite(p)):
-                    by_unit[unit_index(r["factual_id"])].append(p)
+                by_unit[unit_index(r["factual_id"])].append(pmap[r["explanation_id"]])
             variability[m] += [
                 diversity(np.stack(v), scale) for v in by_unit.values() if len(v) > 1
             ]
