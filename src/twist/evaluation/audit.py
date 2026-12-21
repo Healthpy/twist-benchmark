@@ -33,7 +33,8 @@ def _check(name: str, passed: bool, detail: str = "") -> dict[str, Any]:
     return {"check": name, "passed": bool(passed), "detail": detail}
 
 
-def audit_run(run_dir: str | Path, tol: float = 1e-9) -> dict[str, Any]:
+def audit_run(run_dir: str | Path, tol: float = 1e-9, write: bool = True) -> dict[str, Any]:
+    """Audit one run; ``write=False`` leaves the run directory untouched (campaign monitoring)."""
     run_dir = Path(run_dir)
     info = read_json(run_dir / "run_info.json")
     cfg = ExperimentConfig.model_validate(read_json(run_dir / "config.resolved.json"))
@@ -116,8 +117,9 @@ def audit_run(run_dir: str | Path, tol: float = 1e-9) -> dict[str, Any]:
         "run_checks": run_checks,
         "certificates": results,
     }
-    write_json(run_dir / "audit.json", report)
-    (run_dir / "audit.md").write_text(audit_markdown(report), encoding="utf-8")
+    if write:
+        write_json(run_dir / "audit.json", report)
+        (run_dir / "audit.md").write_text(audit_markdown(report), encoding="utf-8")
     return report
 
 

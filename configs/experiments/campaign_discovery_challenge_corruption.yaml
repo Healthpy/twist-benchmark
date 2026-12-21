@@ -1,0 +1,86 @@
+# Week-10 supplementary run (decision log, Week 10, item 21): the frozen
+# campaign_discovery_challenge.yaml plus the four controlled graph corruptions used on dev worlds
+# (After Week 8, item 14), which the frozen config omitted. Everything else is identical, so every
+# row is re-run on the same units and the report pairs all rows. The frozen config and its
+# report are unchanged.
+name: campaign_discovery_challenge_corruption
+output_dir: artifacts/campaign
+suite: artifacts/suites/twist_v1
+allow_hidden: true
+worlds:
+  # linear
+  - linear_challenge_000
+  - linear_challenge_001
+  # nonlinear
+  - nonlinear_challenge_000
+  - nonlinear_challenge_001
+  # spring
+  - spring_challenge_000
+  - spring_challenge_001
+  # regime
+  - regime_challenge_000
+  - regime_challenge_001
+  # statespace
+  - statespace_challenge_000
+  - statespace_challenge_001
+classifiers: [classifiers/gru_small.yaml]
+explainers:
+  - name: EstimatedActionRecourse
+    regime: R3
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R3 masked-linear]"}
+    mechanism: {estimator: masked, fit: linear}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 lasso]"}
+    mechanism: {estimator: lasso}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 pcmci a=0.01]"}
+    mechanism: {estimator: pcmci, alpha: 0.01}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 varlingam]"}
+    mechanism: {estimator: varlingam}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 corrupted m=0.5]"}
+    mechanism: {estimator: corrupted, missing: 0.5}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 corrupted m=1]"}
+    mechanism: {estimator: corrupted, missing: 1.0}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 corrupted s=1]"}
+    mechanism: {estimator: corrupted, spurious: 1.0}
+  - name: EstimatedActionRecourse
+    regime: R4
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R4 corrupted m=0.5 s=0.5]"}
+    mechanism: {estimator: corrupted, missing: 0.5, spurious: 0.5}
+  - name: EstimatedActionRecourse
+    regime: R5
+    params: {steps: 200, t0_fracs: [0.5, 0.75, 0.9], duration: 3, lambda_prox: 0.1, lr: 0.05,
+             label: "ActionRecourse[R5 oracle]"}
+    mechanism: null
+explainer_seeds: [501]
+n_factuals: 60
+target: 1
+jobs: 10
+certificates: 1
+n_boot: 1000
+reference: ActionRecourse[R3 masked-linear]
+hypothesis_row: ActionRecourse[R4 pcmci a=0.01]
+budget: {max_queries: 200000, time_limit_s: 120, max_reference: 500}
+evaluation:
+  readings: [first_change_atomic]
+  compute_dtw: false
+  constraints:
+  - {name: amplitude_bounds, max_abs: 3.0}

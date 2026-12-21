@@ -1372,6 +1372,18 @@ No unlogged changes after this point.
   - the monitoring summaries (task 4), the completion report, and artifact checksums/backup
     (deliverables).
 
+#### Status (2026-12-21)
+
+*Complete except the storage backup.* See `docs/campaign_completion_report.md` and decision log
+items 21–22.
+- Graph corruption ran as a logged supplementary config (`campaign_discovery_challenge_corruption`):
+  all checks pass and H1 is supported.
+- Monitoring summary `artifacts/campaign/monitoring/campaign_monitoring__20261221T134232Z.md`: no
+  missing runs or certificates, 9,711/9,711 certificates pass the audit, paired design holds, no
+  provenance gaps. A re-run of one core task is bit-identical.
+- Checksums: `artifacts/campaign/checksums__20261221.sha256` (43,276 files).
+- Open: a backup copy to a second storage location.
+
 #### 2. Run core matrix
 
 Minimum recommended matrix:

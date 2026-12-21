@@ -884,3 +884,42 @@ are built, and the change is checked on dev worlds before the freeze.
     - The world-objective R6 dispatch gives the most domain-acceptable actions (0.19).
     - Trajectory explainers produce no usable action: every edit touches non-actionable
       channels (weather, demand forecasts).
+21. **Supplementary discovery run with graph corruption** (2026-12-21, user request; SLURM job
+    30775040, 30 min, 16 CPUs, ≈ 8 SBU).
+    - Config `configs/experiments/campaign_discovery_challenge_corruption.yaml` (SHA-256
+      `5c5840c6bf43b18c…`): the frozen `campaign_discovery_challenge.yaml` plus the four
+      controlled corruptions used on dev worlds (missing 0.5, missing 1, spurious 1, missing 0.5
+      + spurious 0.5). Same worlds, classifier, seeds, units and budgets. It is a new, logged
+      configuration: the frozen config, its report and `configs/campaign_freeze.json` are
+      unchanged.
+    - Code: commit `0882107` (fingerprint `9cfe26ecae7a9641`). It differs from the campaign
+      fingerprint only in report code (items 15–16). The five rows shared with the frozen run
+      reproduce its numbers exactly (graph metrics, world success, costs and CIs).
+    - Report `campaign_discovery_challenge_corruption__20261221T131025Z`: all three checks
+      **pass**, including `corruption_spans_graph_error` (lowest mean F1 0.00).
+    - **H1 is supported once the graph-error range is covered:** ρ(F1, world success) = +0.36
+      [+0.11, +0.59]. In the frozen run (discovered graphs only, F1 0.74–1.00) it was +0.12
+      [−0.37, +0.53]. H1 was pre-declared for a design with corruption rows, so this run, not
+      the frozen one, is its test; both are reported.
+    - Missing edges cost world success, spurious edges do not: R3 − row = +0.19 [+0.03, +0.39]
+      with every cross edge removed, +0.26 [+0.08, +0.45] for half missing + half spurious,
+      +0.10 [−0.02, +0.23] for half missing, −0.01 [−0.03, 0.00] for all spurious (the fitter
+      shrinks spurious parents).
+    - H2 is unchanged (+0.02 [−0.04, +0.09], not supported).
+22. **Monitoring and re-run reproducibility** (`scripts/campaign_monitor.py`; summary in
+    `artifacts/campaign/monitoring/`, completion report `docs/campaign_completion_report.md`).
+    - The monitor reads finished run directories without modifying them. `audit_run` gained
+      `write=False` for this, so the traceability audit replays every certificate without
+      adding files to campaign runs.
+    - **Re-run:** `campaign_core` task `regime_test_000` × TCN was re-run from its resolved
+      config on the interactive node, regenerating the world and retraining the classifier.
+      All 5,300 records match the original on proposal and replay hashes, world and classifier
+      outcomes and status; the dataset hash and classifier test accuracy are identical. Kept in
+      `artifacts/campaign/monitoring/rerun/`.
+    - NativeGuide raised `method_error` on 45 units, all in the robustness `perturb` condition:
+      the perturbed factual was already classified as the target, and the library raises
+      instead of abstaining. These count as failures in ITT metrics, as for any method error.
+    - The study and robustness reports select an explainer's primary reading per record, so
+      `NoActionAbstain` (which has both a `native` and a `first_change_atomic` record per unit)
+      is counted under both. Its outcomes are all zero and it is never ranked, so no reported
+      number changes; the monitor counts it once.
