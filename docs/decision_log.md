@@ -923,3 +923,83 @@ are built, and the change is checked on dev worlds before the freeze.
       `NoActionAbstain` (which has both a `native` and a `first_change_atomic` record per unit)
       is counted under both. Its outcomes are all zero and it is never ranked, so no reported
       number changes; the monitor counts it once.
+
+## Week 11 — 2026-12-21 (analysis: paper tables, figures and results manifest)
+
+1. **Paper outputs come only from frozen reports.** `scripts/make_paper_figures.py` (module
+   `twist.reporting.paper`) reads the report JSONs pinned in `configs/paper.yaml`, all listed in
+   `artifacts/campaign/checksums__20261221.sha256`, and recomputes no statistic. It writes
+   `paper/tables/`, `paper/figures/` (PDF and PNG) and `paper/results_manifest.csv`, which maps
+   every table and figure to its claim, source files (with SHA-256), campaign config hash and the
+   generator's git commit. `paper/` is ignored by git except the scaffold and the manifest, so
+   the outputs are regenerated from the committed script.
+2. **Tables** (plan §Week 11, task 1): Table 1 design; Table 2 main outcomes (core); Table 3
+   mechanism access and robustness; Table 4 traceability and reproducibility; appendix tables A1
+   (no-declaration ablation) and A2 (discovery and graph corruption).
+   - Table 3 departs from the plan's columns (R0 / R4 / R5 world success per method): each
+     method has a single access regime, so the access comparison runs across rows and in
+     Figure 3; the shift columns come from the robustness study.
+   - Table 4 reports, per method, the share of certificates passing each audit check group
+     (all, replay and hashes, constraint log), the re-run result and whether the method reports
+     a success probability (with its calibration gap where the robustness study measured it).
+3. **Figures** (task 2), one per planned figure: A → B → C flow; world success against action
+   cost and edited timesteps, with each trajectory explainer's full-schedule reading linked to its
+   first-slice point; mechanism-access curve; robustness heatmap; case study; tolerance
+   sensitivity; graph error against world success.
+   - Every figure shows dimensions separately; none aggregates them into a score.
+   - Colour encodes only the method kind (trajectory explainer, action method, control), using
+     the first slots of a validated colour-blind-safe palette; method identity is carried by
+     axis or direct labels. The tolerance figure uses eight line colours in the palette's fixed
+     order and names the methods whose lines coincide.
+   - Case study: the first unit of `spring_test_001` × GRU (a threshold label on a position
+     channel) where NUN flips the classifier but its first edited slice misses the world target
+     and the R4-lasso action reaches it. The rule is in `configs/paper.yaml`. A first candidate
+     (`linear_test_000`) was dropped because its noise-dominated trajectories were unreadable.
+4. **Report-time ablations** (task 3; plan §Week 10, "ablations requiring only report-time
+   computation"). `scripts/report_time_ablations.py` streams the 200 core runs one at a time (about
+   1 GB) and writes
+   `artifacts/campaign/campaign_core/report/campaign_core__20261221T151421Z__report_time_ablations.{md,json}`.
+   It recomputes no replay. It reads the CF-faith fields already in the records, and each world's
+   public card for the label type.
+   - **Hard vs soft first-slice CF-faith:** they rank methods differently (Kendall τ 0.28). Soft
+     faith with σ = 1 compresses all non-control methods into 0.64–0.92. Hard CF-faith stays the
+     diagnostic for single-slice actions only.
+   - **Label site:** compared only within threshold labels (22 terminal, 21 interior worlds). A
+     first version compared terminal against every interior label and so mixed label type with
+     site; it was stopped and replaced before any result was used.
+5. **Post hoc: flip candidates already at the world target.** `select_factuals` picks units with
+   h(x) ≠ y*. In the core study, 16% [13%, 20%] of them already have ℓ*(x) = y*, so an action that
+   leaves the world label alone counts as a world success.
+   - Nothing in the frozen reports changes. Table 2 and Figure 1 carry a note, and Appendix I.6
+     reports ITT world success among the candidates that need a change.
+   - Every conclusion holds; the model–world gap widens. Trajectory explainers fall to 0.03–0.38;
+     action methods are at 0.54–0.61.
+   - Recommendation for the next protocol version: select flip candidates with h(x) ≠ y* *and*
+     ℓ*(x) ≠ y*, or report both populations. Recorded in `known_failure_modes.md` §1.1.
+6. **Post hoc: weak classifiers.** 37 of 200 core classifiers have test accuracy < 0.6, in 23
+   worlds (8 linear, 8 regime, 4 statespace, 3 nonlinear). They stay in the headline: explaining
+   a weak classifier is a legitimate use case.
+   - Appendix I.6 re-estimates on the 158 runs with accuracy ≥ 0.7. A is unchanged; the action
+     methods' ITT is 0.62–0.69.
+   - The cause is not analysed.
+7. **Exact environment.** `requirements-campaign.lock.txt` freezes the `.venv` used by the
+   campaign: `uv pip freeze` without the editable package line. These packages were installed
+   on 2026-10-05/07 and were unchanged through the campaign.
+   - `pyproject.toml` keeps its ranges for development.
+   - The repository has no LICENSE file yet, although `pyproject.toml` declares MIT. This is open
+     for Week 12.
+8. **Where the appendices live.** The hand-written appendix prose (A–K) is versioned in
+   `docs/appendix/`, because `paper/` is git-ignored. Its data tables are generated into
+   `paper/appendix/` by the paper builder and listed in `paper/results_manifest.csv`.
+   - Hidden test and challenge worlds appear in appendices only as aggregates: no per-world
+     parameters, seeds or mechanisms.
+9. **Documentation** (task 4).
+   - New: evaluation API guide, known failure modes, and limitations and ethics.
+   - Updated: benchmark card (campaign composition, reference results, maintenance), dataset card
+     (`twist_v1` and `twist_energy_v1` release, campaign use, distribution), action schema guide
+     (status and links) and reproducibility guide (lock file, campaign and paper reproduction,
+     checksums).
+   - Regenerated: the compatibility matrix, unchanged.
+   - The API guide's example explainer was run end to end on the toy world and passes
+     `twist audit`. Its first version failed the audit for a missing `selection_objective`, so the
+     guide now states that the field is required.

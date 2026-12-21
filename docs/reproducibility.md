@@ -39,6 +39,16 @@ once per process when its first run starts. Multi-world commands reuse a finishe
 both the config hash and the fingerprint match. `twist study --report-only` rebuilds a report from
 runs with the same config even when the code has changed since, and logs a warning for each one.
 
+## Exact package versions
+
+`pyproject.toml` gives version ranges. The exact environment of the Week 10 campaign is frozen in
+`requirements-campaign.lock.txt`:
+- Python 3.11.15, numpy 2.4.6, scipy 1.17.1, torch 2.14.1 (CPU), scikit-learn 1.9.1;
+- cfts pinned to commit `86c9e6e2`; tigramite 5.2.10.1 (GPL-3.0, only for PCMCI).
+
+To reproduce the campaign, install it with `uv pip install -r requirements-campaign.lock.txt`
+followed by `uv pip install -e . --no-deps`.
+
 ## Determinism
 
 - World generation and data simulation are deterministic given the world seed
@@ -46,6 +56,51 @@ runs with the same config even when the code has changed since, and logs a warni
 - Classifier training is deterministic given the classifier seed on CPU
   (`torch.use_deterministic_algorithms(True)`), checked by a test.
 - GPU runs may differ at floating-point level; record `hardware` and compare within tolerance.
+
+## Reproducing the Week 10 campaign and the paper
+
+The campaign configs are frozen. `python scripts/freeze_campaign.py --check` verifies them against
+`configs/campaign_freeze.json`.
+
+**1. Rebuild the suite.** With the secret in `~/.twist/suite_secret`, run
+`sbatch scripts/slurm/build_suite.sbatch`. The batch script exports it as `TWIST_SUITE_SECRET`.
+
+**2. Run the five studies.** Each runs as `sbatch --cpus-per-task=<n>
+scripts/slurm/multiworld.sbatch <config> <command>`; the CPU counts are in Appendix K:
+
+| config | command |
+|---|---|
+| `experiments/campaign_core.yaml` | `study` |
+| `experiments/campaign_robustness.yaml` | `robustness` |
+| `experiments/campaign_discovery_challenge.yaml` | `discovery` |
+| `experiments/campaign_discovery_challenge_corruption.yaml` | `discovery` |
+| `experiments/campaign_bridge.yaml` | `bridge` |
+
+Each multi-world command:
+- skips tasks whose run directory already has the same config hash and code fingerprint, so an
+  interrupted job can simply be resubmitted;
+- writes a report under `artifacts/campaign/<name>/report/`.
+
+**3. Run the lean post-processing scripts.** These read one run at a time and fit on an
+interactive node:
+- `scripts/a1_ablation_report.py` (ablation A1);
+- `scripts/report_time_ablations.py` (CF-faith hard/soft, label site, already-at-target and
+  classifier-accuracy checks);
+- `scripts/campaign_monitor.py` (status, failure and runtime summary).
+
+**4. Check the artifacts.** `sha256sum -c artifacts/campaign/checksums__20261221.sha256` checks all
+43,276 campaign files. `twist audit <run_dir>` replays a run's certificates.
+
+**5. Build the paper.** `python scripts/make_paper_figures.py` reads the frozen report JSONs
+pinned in `configs/paper.yaml`, recomputes no statistic, and writes `paper/tables`,
+`paper/figures`, `paper/appendix` and `paper/results_manifest.csv`. The manifest maps every table
+and figure to its claim, source files (with SHA-256), campaign config hash and the generator's
+commit. The appendix prose that cites them is in `docs/appendix/`.
+
+**Reproducing the numbers exactly.** Re-running a core task with the frozen config on the same
+code reproduced all 5,300 of its records exactly (Table 4). Re-running on other hardware or with
+other library builds may change floating-point results. In that case, compare reports within
+their CIs, not digit for digit.
 
 ## Clean-room checklist (Week 12)
 

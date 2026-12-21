@@ -58,3 +58,48 @@ stored exogenous variables, but methods that abduct from `x` alone cannot.
 
 These worlds define causal truth by construction. They are evaluation oracles, not models of any
 real domain. A result on them supports claims about synthetic-world certification only.
+
+## Release `twist_v1` (Week 10 campaign)
+
+| | `twist_v1` | `twist_energy_v1` |
+|---|---|---|
+| created | 2026-12-08, suite seed 2026 | 2026-10-13, suite seed 2109 |
+| worlds | 250: 50 per family; dev 10, val 10, test 20, challenge 10 | 10 energy worlds: dev 5, test 5 |
+| units per world | 5,000 (4,000 train / 1,000 held out), T = 100, k = 10 | 1,500, T = 50, k = 8 |
+| hidden splits | test, challenge; seeds derive from a **secret** (SHA-256 `cfb87df5…`, decision log Week 10) | test; seeds derive from the **public** seed, so hiding them is a no-peeking convention, not protection |
+| exact abduction | 200 worlds; 50 partially observed (`statespace`) | all 10 |
+| integrity | all 250 accepted worlds pass; 9 candidates rejected (6 `causal_route_effect`, 3 `too_similar`) | all pass |
+| generated card | `artifacts/suites/twist_v1/DATASET_CARD.md`, `integrity_report.md` | `artifacts/suites/twist_energy_v1/DATASET_CARD.md` |
+
+**Use in the campaign:**
+- core study: all 100 test worlds;
+- robustness study: 20 test worlds (4 per family);
+- discovery study: 10 challenge worlds (2 per family);
+- energy bridge: the 5 energy test worlds.
+
+Dev and val worlds were used for development, the Week 8 pilot (on a separate pilot suite) and
+validity checks. Hidden worlds open only with `allow_hidden: true`, which only the campaign
+configs set. Factor composition per split: Appendix C.5.
+
+**Label balance.** Every world's label threshold is the population median, so P(y = 1) is close
+to 0.5. The integrity check requires it to lie in [0.2, 0.8].
+
+**Classifier difficulty varies.** The campaign's GRU and TCN reach 0.95 test accuracy on spring
+worlds, but 37 of the 200 classifiers are below 0.6 (23 worlds, mostly linear and regime). This
+is a property of the classifiers trained in the campaign, not of the data files, but it affects
+how the worlds behave as an evaluation set ([`known_failure_modes.md`](known_failure_modes.md)).
+
+## Distribution, licence and maintenance
+
+- **What is distributed.**
+  - Public release: the generator code, the suite configs, the dev and val worlds (data, mechanism
+    and full cards), and the data plus redacted cards of the hidden worlds.
+  - The suite secret and the hidden mechanisms stay with the benchmark maintainers.
+- **Regeneration.** `twist build-suite --config suites/v1.yaml` rebuilds the dev and val worlds
+  exactly. With the secret (`TWIST_SUITE_SECRET`) it also rebuilds the hidden splits.
+- **Licences.** Code MIT. The OPSD weather and demand profiles of the energy bridge are CC-BY 4.0,
+  shipped in `src/twist/data/energy/` and checked by SHA-256 on every load.
+- **Personal data:** none. The synthetic worlds are simulated. The energy profiles are national
+  and regional aggregates.
+- **Versioning.** A new suite gets a new name. A hidden release that follows a disclosed one must
+  use a new secret.

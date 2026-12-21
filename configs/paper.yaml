@@ -1,0 +1,51 @@
+# Week 11: the immutable result files every paper table and figure is built from
+# (scripts/make_paper_figures.py). Each is listed in artifacts/campaign/checksums__20261221.sha256;
+# the generator records the SHA-256 of every file it reads in paper/results_manifest.csv.
+output_dir: paper
+checksums: artifacts/campaign/checksums__20261221.sha256
+sources:
+  core: artifacts/campaign/campaign_core/report/campaign_core__20261208T182620Z.json
+  core_manifest: artifacts/campaign/campaign_core/manifest.jsonl
+  a1: artifacts/campaign/campaign_core/report/campaign_core__20261216T145702Z__a1_ablation.json
+  robustness: artifacts/campaign/campaign_robustness/report/campaign_robustness__20261215T151320Z.json
+  discovery: artifacts/campaign/campaign_discovery_challenge_corruption/report/campaign_discovery_challenge_corruption__20261221T131025Z.json
+  discovery_frozen: artifacts/campaign/campaign_discovery_challenge/report/campaign_discovery_challenge__20261208T164059Z.json
+  bridge: artifacts/campaign/campaign_bridge/report/campaign_bridge__20261208T163139Z.json
+  monitoring: artifacts/campaign/monitoring/campaign_monitoring__20261221T134232Z.json
+  # report-time ablations + post hoc checks (scripts/report_time_ablations.py, Week 11)
+  report_time: artifacts/campaign/campaign_core/report/campaign_core__20261221T151421Z__report_time_ablations.json
+# configs whose SHA-256 identifies each source (results manifest "config_hash")
+configs:
+  core: configs/experiments/campaign_core.yaml
+  core_manifest: configs/experiments/campaign_core.yaml
+  a1: configs/experiments/campaign_core.yaml
+  robustness: configs/experiments/campaign_robustness.yaml
+  discovery: configs/experiments/campaign_discovery_challenge_corruption.yaml
+  discovery_frozen: configs/experiments/campaign_discovery_challenge.yaml
+  bridge: configs/experiments/campaign_bridge.yaml
+  monitoring: configs/experiments/campaign_core.yaml
+  report_time: configs/experiments/campaign_core.yaml
+report_time_claim: >-
+  Post hoc: 16% of flip candidates already meet the world target; among the rest, trajectory
+  explainers reach it in 0.03–0.38 of candidates and action methods in 0.54–0.61, so the model–world
+  gap is larger than the headline C suggests. Hard and soft CF-faith rank methods differently
+  (Kendall τ 0.28); action methods show no terminal-vs-interior label-site difference.
+# case-study unit (Figure 5): an exact-world core run; the generator picks the first unit where
+# the trajectory baseline flips the classifier but not the world and the action method succeeds
+case_study:
+  run: artifacts/campaign/campaign_core/evaluations/campaign_core__spring_test_001__gru__20261208T163353Z__87987e21
+  baseline: NUN
+  action_method: ActionRecourse[R4 lasso]
+# compute (Appendix K): SLURM accounting (sacct) of the campaign jobs; SBU = CPU-hours on `rome`
+compute:
+  hardware: >-
+    All runs were CPU-only, on Snellius `rome` nodes (2 × 64-core AMD Rome, 224 GB), one thread per
+    world × classifier task (TWIST_NUM_THREADS=1), float64 throughout. SBU = CPU core-hours
+    charged.
+  jobs:
+    - {job: 30392033, study: core, cpus: 64, elapsed: "2:10:23", sbu: 139}
+    - {job: 30392035, study: robustness, cpus: 32, elapsed: "0:45:53", sbu: 24, note: "runs complete; report crashed, rebuilt with --report-only"}
+    - {job: 30392036, study: discovery (challenge), cpus: 16, elapsed: "0:24:44", sbu: 7}
+    - {job: 30775040, study: discovery + graph corruption, cpus: 16, elapsed: "0:30:27", sbu: 8}
+    - {job: 30392037, study: energy bridge, cpus: 16, elapsed: "0:15:25", sbu: 4}
+    - {job: "2 jobs", study: twist_v1 suite builds, cpus: "–", elapsed: "–", sbu: 22, note: "test/challenge worlds built from the hidden-split secret"}

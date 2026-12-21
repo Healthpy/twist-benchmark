@@ -1488,6 +1488,32 @@ The draft correctly emphasizes publishing abstentions and scorable denominators.
 | Method | Native action | Certificate completeness | Replay reproducibility | Constraint logging | Uncertainty report |
 |---|---:|---:|---:|---:|---:|
 
+#### Status (2026-12-21)
+
+*Tables and figures done.* `python scripts/make_paper_figures.py` builds Tables 1–4, appendix
+tables A1–A2, Figures 1–7 and `paper/results_manifest.csv` from the frozen reports (decision log,
+Week 11).
+
+*Appendices and documentation done.*
+- **Appendices A–K** are written in `docs/appendix/`; the index is in its `README.md`. The
+  generated appendix tables (D, E, H, I, K) are written to `paper/appendix/`.
+- **Report-time ablations** (CF-faith hard/soft, label site) and two post hoc checks are in
+  `scripts/report_time_ablations.py`.
+- **Documentation:**
+  - [benchmark card](docs/benchmark_card.md);
+  - [dataset card](docs/dataset_card.md);
+  - [action schema guide](docs/action_schema.md);
+  - [evaluation API guide](docs/evaluation_api.md);
+  - [known failure modes](docs/known_failure_modes.md);
+  - [limitations and ethics](docs/limitations_and_ethics.md);
+  - [reproducibility guide](docs/reproducibility.md);
+  - [compatibility matrix](docs/compatibility_matrix.md) (regenerated; unchanged).
+
+Open for Week 12:
+- a LICENSE file;
+- the domain-expert review of the energy bridge;
+- the artifact backup destination.
+
 #### 2. Generate main figures
 
 Required figures:

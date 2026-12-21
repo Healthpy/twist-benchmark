@@ -1,4 +1,13 @@
-# Action schema — v0.1
+# Action schema guide
+
+Schema v0.1 (Week 1) plus the high-level control card fields of Week 9 (protocol v1.2). It is
+unchanged since, and is the schema used by the Week 10 campaign and the paper.
+
+Related documents:
+- the formal definitions, tiers and readings: Appendix A
+  ([`appendix/A_action_formalism.md`](appendix/A_action_formalism.md));
+- how replay treats each kind: Appendix B;
+- how a method returns an action: [`evaluation_api.md`](evaluation_api.md).
 
 Every action serializes to a JSON object with a `kind` field and round-trips exactly through
 `twist.actions.action_from_dict`. Observed-variable actions compile to a **dense schedule**
